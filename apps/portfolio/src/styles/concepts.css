@@ -1,0 +1,50 @@
+/* apps/portfolio/src/styles/concepts.css
+   Scoped design tokens for the /concepts redesign prototype. */
+
+@theme {
+  /* Concept 1 — Minimalist Linear */
+  --color-lin-bg: #09090b;
+  --color-lin-raised: #111113;
+  --color-lin-fg: #fafafa;
+  --color-lin-muted: #a1a1aa;
+  --color-lin-line: rgb(255 255 255 / 0.1);
+  --color-lin-live: #34d399;
+
+  /* Concept 2 — Systems HUD */
+  --color-hud-bg: #050505;
+  --color-hud-panel: #0a0f0e;
+  --color-hud-line: #16302b;
+  --color-hud-fg: #d3e5e1;
+  --color-hud-dim: #6b8a85;
+  --color-hud-green: #2cf5a0;
+  --color-hud-cyan: #3ad7f0;
+
+  /* Concept 3 — Modern Bento */
+  --color-bento-bg: #0d0e12;
+  --color-bento-card: #16181e;
+  --color-bento-raised: #1f222a;
+  --color-bento-fg: #f3f4f6;
+  --color-bento-muted: #9aa1ad;
+  --color-bento-amber: #ffb547;
+
+  --animate-hud-flow: hud-flow 1.4s linear infinite;
+  --animate-caret: caret 1s steps(1) infinite;
+
+  @keyframes hud-flow {
+    to {
+      background-position: 0 12px;
+    }
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+}
+
+@theme inline {
+  --font-lin: var(--font-geist-sans), var(--font-inter), system-ui, sans-serif;
+  --font-hud: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), sans-serif;
+}
