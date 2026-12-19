@@ -12,25 +12,26 @@
   --color-surface-hover: #18181b;
   --color-surface-border: #27272a;
 
-  /* Typography: High-contrast, clean neutral scales */
+  /* Typography: WCAG AA High-Contrast Neutral Scales on #09090b / #121215 */
   --color-text-main: #fafafa;
   --color-text-subtle: #a1a1aa;
-  --color-text-muted: #71717a;
+  --color-text-muted: #9ca3af;
 
   /* Status Colors */
   --color-status-success: #10b981;
   --color-status-warning: #f59e0b;
   --color-status-danger: #ef4444;
 
-  /* Modern Editorial Typography (No typewriter/terminal fonts) */
+  /* Wired to next/font/google CSS variables in layout.jsx */
   --font-sans:
-    "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     sans-serif;
   --font-sans-main:
-    "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     sans-serif;
 
-  /* Replaces typewriter mono with sleek tabular data typography */
+  /* True Monospace Typography (JetBrains Mono) */
   --font-mono:
-    "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, monospace;
 }

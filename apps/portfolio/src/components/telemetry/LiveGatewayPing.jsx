@@ -4,71 +4,106 @@
 
 import { useState, useEffect } from "react";
 
-export function LiveGatewayPing() {
-  const [status, setStatus] = useState("measuring"); // 'measuring' | 'online' | 'degraded'
+export function LiveGatewayPing({ compact = false }) {
+  const [telemetry, setTelemetry] = useState({
+    status: "measuring", // 'measuring' | 'online' | 'degraded' | 'offline'
+    latencyMs: null,
+    httpStatus: null,
+  });
 
   useEffect(() => {
     let isMounted = true;
 
     const checkServiceHealth = async () => {
       try {
-        const targetUrl = "https://fullstack-nexus-backend.vercel.app/api/v1";
-        await fetch(targetUrl, { method: "HEAD", mode: "no-cors" });
+        const res = await fetch("/api/health", { cache: "no-store" });
+        if (!res.ok) {
+          throw new Error("Health endpoint failed");
+        }
+        const data = await res.json();
 
         if (isMounted) {
-          setStatus("online");
+          setTelemetry({
+            status: data.status || "degraded",
+            latencyMs: typeof data.latencyMs === "number" ? data.latencyMs : null,
+            httpStatus: data.httpStatus ?? null,
+          });
         }
       } catch {
         if (isMounted) {
-          setStatus("degraded");
+          setTelemetry({
+            status: "offline",
+            latencyMs: null,
+            httpStatus: null,
+          });
         }
       }
     };
 
     checkServiceHealth();
-    const interval = setInterval(checkServiceHealth, 20000);
+    const interval = setInterval(checkServiceHealth, 30000);
     return () => {
       isMounted = false;
       clearInterval(interval);
     };
   }, []);
 
+  const { status, latencyMs, httpStatus } = telemetry;
+
   const config = {
     measuring: {
       dotColor: "bg-amber-400",
-      text: "Checking status...",
+      label: "Checking API...",
+      compactLabel: "Checking",
     },
     online: {
       dotColor: "bg-emerald-500",
-      text: "All Systems Operational",
+      label:
+        latencyMs !== null
+          ? `Gateway Operational · ${latencyMs}ms`
+          : "Gateway Operational",
+      compactLabel: latencyMs !== null ? `${latencyMs}ms` : "Online",
     },
     degraded: {
       dotColor: "bg-amber-400",
-      text: "Experiencing Delays",
+      label: httpStatus ? `Degraded (HTTP ${httpStatus})` : "Degraded",
+      compactLabel: httpStatus ? `${httpStatus}` : "Degraded",
+    },
+    offline: {
+      dotColor: "bg-red-500",
+      label: "Gateway Unreachable",
+      compactLabel: "Offline",
     },
   };
 
-  const current = config[status];
+  const current = config[status] || config.measuring;
 
   return (
     <div
-      className="inline-flex items-center gap-2 px-2.5 sm:px-3 py-1 rounded-full border border-surface-border/70 bg-surface-card/60 text-xs transition-colors shrink-0"
-      title={`System Health: ${current.text}`}
-      aria-label={`System Health: ${current.text}`}
+      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-surface-border bg-surface-card text-xs transition-colors shrink-0"
+      title={`API Gateway Health: ${current.label}`}
+      aria-label={`API Gateway Health: ${current.label}`}
     >
-      {/* Pulsing Status Dot (Always visible) */}
       <span className="relative flex h-2 w-2 shrink-0">
-        <span
-          className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${current.dotColor}`}
-        />
+        {status === "online" && (
+          <span
+            className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${current.dotColor}`}
+          />
+        )}
         <span
           className={`relative inline-flex rounded-full h-2 w-2 ${current.dotColor}`}
         />
       </span>
 
-      {/* Status Text (Hidden on mobile to eliminate overlap; reveals on tablet/desktop) */}
-      <span className="hidden md:inline font-medium text-text-main text-[11px] whitespace-nowrap">
-        {current.text}
+      <span className="font-mono text-xs text-text-main whitespace-nowrap">
+        {compact ? (
+          <>
+            <span className="sm:hidden">{current.compactLabel}</span>
+            <span className="hidden sm:inline">{current.label}</span>
+          </>
+        ) : (
+          current.label
+        )}
       </span>
     </div>
   );

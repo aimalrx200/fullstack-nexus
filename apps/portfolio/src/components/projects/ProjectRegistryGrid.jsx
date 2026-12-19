@@ -7,154 +7,287 @@ import { PROJECTS_REGISTRY } from "../../data/projects.data";
 import { ExternalLink, ArrowRight, CheckCircle2 } from "lucide-react";
 import { GithubIcon } from "../common/Icons";
 
-// Whitelist only the two active projects in your monorepo
-const VALID_PROJECT_IDS = ["nexus-commerce", "key-vault-manager", "key-vault"];
+const PREVIEW_IMAGES = {
+  "nexus-commerce": {
+    src: "/projects-preview-images/nexus-commerce.webp",
+    alt: "Nexus Commerce live storefront and order tracking interface",
+  },
+  "key-vault-manager": {
+    src: "/projects-preview-images/key-vault.webp",
+    alt: "Key Vault Manager secrets and audit log dashboard",
+  },
+  "nexus-ats": {
+    src: "/projects-preview-images/nexus-ats.webp",
+    alt: "Nexus ATS talent pipeline and Kanban interface",
+  },
+};
 
 export function ProjectRegistryGrid({ onOpenDeepDive }) {
-  // Filter exclusively for Nexus Commerce and Key Vault Manager
-  const activeProjects = useMemo(() => {
+  const projects = useMemo(() => {
     const list = Array.isArray(PROJECTS_REGISTRY) ? PROJECTS_REGISTRY : [];
-    return list.filter((p) => {
-      const id = p.id?.toLowerCase() || "";
-      const title = p.title?.toLowerCase() || "";
-      return (
-        VALID_PROJECT_IDS.includes(id) ||
-        title.includes("nexus") ||
-        title.includes("vault")
-      );
-    });
+    return list.filter((p) => Boolean(PREVIEW_IMAGES[p.id]));
   }, []);
+
+  const [heroProject, ...secondaryProjects] = projects;
 
   return (
     <section
       id="projects"
-      className="py-20 border-t border-surface-border bg-surface-app"
+      className="py-16 sm:py-20 border-b border-surface-border bg-surface-app"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         {/* Section Header */}
-        <div className="mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-brand-primary/30 bg-brand-primary/10 text-brand-primary text-xs font-semibold uppercase tracking-wider mb-3">
-            <span>Featured Work</span>
+        <div className="mb-10 sm:mb-12 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+          <div>
+            <span className="inline-block font-mono text-xs uppercase tracking-widest text-brand-primary mb-2">
+              Production Systems
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-text-main tracking-tight">
+              Featured Engineering
+            </h2>
+            <p className="text-sm text-text-subtle mt-2 max-w-2xl leading-relaxed">
+              Three full-stack applications deployed from this monorepo,
+              complete with 1-click evaluator access and live telemetry.
+            </p>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-bold text-text-main tracking-tight">
-            Featured Projects &amp; Live Demos
-          </h2>
-          <p className="text-sm text-text-subtle mt-2 max-w-2xl leading-relaxed">
-            Explore live production applications featuring responsive
-            interfaces, secure access, and real-time experiences.
-          </p>
+          <span className="font-mono text-xs text-text-subtle shrink-0">
+            03 LIVE DEPLOYMENTS
+          </span>
         </div>
 
-        {/* 2-Column Showcase Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {activeProjects.map((project) => (
-            <div
-              key={project.id}
-              className="cyber-glass rounded-2xl p-6 sm:p-8 border border-surface-border flex flex-col justify-between cyber-glass-hover transition-all"
-            >
-              <div>
-                {/* Category & Badge */}
-                <div className="flex items-center justify-between gap-2 mb-4 text-xs">
-                  {project.badge && (
-                    <span className="px-2.5 py-0.5 rounded-full font-semibold uppercase text-[11px] bg-brand-primary/10 text-brand-primary border border-brand-primary/20">
-                      {project.badge}
-                    </span>
-                  )}
-                  {project.category && (
-                    <span className="text-text-subtle text-[11px]">
-                      {project.category}
-                    </span>
-                  )}
+        {/* Asymmetric Bento-Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Primary Hero Card: Nexus Commerce (Full 2-Column Span) */}
+          {heroProject && (
+            <article className="lg:col-span-2 rounded-2xl bg-surface-card border border-surface-border hover:border-text-subtle/40 transition-colors overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+              {/* Left: Visual Preview */}
+              <div className="lg:col-span-6 bg-[#0a0a0d] border-b lg:border-b-0 lg:border-r border-surface-border overflow-hidden">
+                <div className="aspect-video lg:h-full w-full overflow-hidden group">
+                  <img
+                    src={PREVIEW_IMAGES[heroProject.id].src}
+                    alt={PREVIEW_IMAGES[heroProject.id].alt}
+                    className="w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                  />
                 </div>
+              </div>
 
-                {/* Project Title & Tagline */}
-                <h3 className="text-xl sm:text-2xl font-bold text-text-main tracking-tight">
-                  {project.title}
-                </h3>
-                <p className="text-sm text-text-subtle mt-2 leading-relaxed">
-                  {project.tagline || project.description}
-                </p>
+              {/* Right: Architecture & Actions */}
+              <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono text-xs bg-brand-primary/10 text-brand-primary border border-brand-primary/20">
+                      <span className="h-1.5 w-1.5 rounded-full bg-brand-primary" />
+                      {heroProject.badge}
+                    </span>
+                    <span className="font-mono text-xs text-text-subtle">
+                      {heroProject.category}
+                    </span>
+                  </div>
 
-                {/* Key Features Highlights */}
-                {project.architectureHighlights?.length > 0 && (
-                  <div className="mt-5 space-y-2.5">
-                    {project.architectureHighlights
-                      .slice(0, 3)
-                      .map((item, idx) => (
+                  <h3 className="text-xl sm:text-2xl font-bold text-text-main tracking-tight">
+                    {heroProject.title}
+                  </h3>
+                  <p className="text-sm text-text-subtle mt-2.5 leading-relaxed">
+                    {heroProject.tagline}
+                  </p>
+
+                  {/* Metrics Strip */}
+                  {heroProject.metrics?.length > 0 && (
+                    <div className="mt-5 grid grid-cols-2 gap-2.5">
+                      {heroProject.metrics.map((m) => (
                         <div
-                          key={idx}
-                          className="flex items-start gap-2.5 text-xs text-text-main"
+                          key={m.label}
+                          className="p-2.5 rounded-lg bg-surface-app border border-surface-border"
                         >
-                          <CheckCircle2 className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
-                          <span className="leading-snug">
-                            <strong>{item.title}:</strong>{" "}
-                            <span className="text-text-subtle">
-                              {item.desc}
-                            </span>
+                          <span className="block font-mono text-xs text-text-subtle">
+                            {m.label}
+                          </span>
+                          <span className="block text-xs font-semibold text-text-main mt-0.5 truncate">
+                            {m.value}
                           </span>
                         </div>
                       ))}
-                  </div>
-                )}
-              </div>
+                    </div>
+                  )}
 
-              {/* Technologies & Actions Footer */}
-              <div className="mt-8 pt-5 border-t border-surface-border">
-                {/* Tech Chips */}
-                {project.techStack?.length > 0 && (
+                  {/* Top 3 Highlights */}
+                  {heroProject.architectureHighlights?.length > 0 && (
+                    <div className="mt-5 space-y-2">
+                      {heroProject.architectureHighlights
+                        .slice(0, 3)
+                        .map((item) => (
+                          <div
+                            key={item.title}
+                            className="flex items-start gap-2 text-xs text-text-main"
+                          >
+                            <CheckCircle2 className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
+                            <span className="leading-relaxed">
+                              <strong>{item.title}:</strong>{" "}
+                              <span className="text-text-subtle">
+                                {item.desc}
+                              </span>
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Tech Stack & Actions */}
+                <div className="mt-6 pt-5 border-t border-surface-border">
                   <div className="flex flex-wrap gap-1.5 mb-5">
-                    {project.techStack.map((tech) => (
+                    {heroProject.techStack?.map((tech) => (
                       <span
                         key={tech}
-                        className="px-2.5 py-0.5 rounded-md bg-surface-hover border border-surface-border text-[11px] text-text-subtle"
+                        className="px-2.5 py-1 rounded-md bg-surface-app border border-surface-border font-mono text-xs text-text-subtle"
                       >
                         {tech}
                       </span>
                     ))}
                   </div>
-                )}
 
-                {/* Action Links */}
-                <div className="flex items-center justify-between gap-3 text-xs">
-                  {onOpenDeepDive && (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <button
                       type="button"
-                      onClick={() => onOpenDeepDive(project)}
-                      className="text-text-subtle hover:text-text-main flex items-center gap-1 font-medium transition-colors cursor-pointer"
+                      onClick={() => onOpenDeepDive?.(heroProject)}
+                      className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg border border-surface-border bg-surface-app hover:bg-surface-hover text-text-main text-xs font-medium transition-colors cursor-pointer"
                     >
-                      <span>Overview</span>
+                      <span>Inspect Architecture</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
-                  )}
 
-                  <div className="flex items-center gap-3 ml-auto">
-                    {project.links?.github && (
+                    <div className="flex items-center gap-2.5 ml-auto">
                       <a
-                        href={project.links.github}
+                        href={heroProject.links.github}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-text-subtle hover:text-text-main flex items-center gap-1.5 transition-colors px-2 py-1 rounded"
+                        className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg text-text-subtle hover:text-text-main hover:bg-surface-hover text-xs font-medium transition-colors"
                       >
-                        <GithubIcon className="w-3.5 h-3.5" />
+                        <GithubIcon className="w-4 h-4" />
                         <span>Source</span>
                       </a>
-                    )}
 
-                    {project.links?.liveDemo && (
                       <a
-                        href={project.links.liveDemo}
+                        href={heroProject.links.liveDemo}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand-primary text-black font-semibold hover:bg-brand-primary-hover transition-colors shadow-sm"
+                        className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-lg bg-brand-primary hover:bg-brand-primary-hover text-black font-semibold text-xs transition-colors"
                       >
                         <span>Live Demo</span>
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
-                    )}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            </article>
+          )}
+
+          {/* Secondary Bento Cards: Key Vault Manager & Nexus ATS */}
+          {secondaryProjects.map((project) => (
+            <article
+              key={project.id}
+              className="rounded-2xl bg-surface-card border border-surface-border hover:border-text-subtle/40 transition-colors overflow-hidden flex flex-col justify-between"
+            >
+              <div>
+                {/* Preview Image */}
+                <div className="aspect-video w-full bg-[#0a0a0d] border-b border-surface-border overflow-hidden group">
+                  <img
+                    src={PREVIEW_IMAGES[project.id].src}
+                    alt={PREVIEW_IMAGES[project.id].alt}
+                    className="w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                  />
+                </div>
+
+                {/* Card Body */}
+                <div className="p-6">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono text-xs bg-brand-primary/10 text-brand-primary border border-brand-primary/20">
+                      <span className="h-1.5 w-1.5 rounded-full bg-brand-primary" />
+                      {project.badge}
+                    </span>
+                    <span className="font-mono text-xs text-text-subtle">
+                      {project.category}
+                    </span>
+                  </div>
+
+                  <h3 className="text-lg sm:text-xl font-bold text-text-main tracking-tight">
+                    {project.title}
+                  </h3>
+                  <p className="text-sm text-text-subtle mt-2 leading-relaxed">
+                    {project.tagline}
+                  </p>
+
+                  {project.architectureHighlights?.length > 0 && (
+                    <div className="mt-4 space-y-2">
+                      {project.architectureHighlights
+                        .slice(0, 2)
+                        .map((item) => (
+                          <div
+                            key={item.title}
+                            className="flex items-start gap-2 text-xs text-text-main"
+                          >
+                            <CheckCircle2 className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
+                            <span className="leading-relaxed">
+                              <strong>{item.title}:</strong>{" "}
+                              <span className="text-text-subtle">
+                                {item.desc}
+                              </span>
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Card Footer */}
+              <div className="px-6 pb-6 pt-4 border-t border-surface-border">
+                <div className="flex flex-wrap gap-1.5 mb-5">
+                  {project.techStack?.slice(0, 6).map((tech) => (
+                    <span
+                      key={tech}
+                      className="px-2.5 py-1 rounded-md bg-surface-app border border-surface-border font-mono text-xs text-text-subtle"
+                    >
+                      {tech}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onOpenDeepDive?.(project)}
+                    className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg border border-surface-border bg-surface-app hover:bg-surface-hover text-text-main text-xs font-medium transition-colors cursor-pointer"
+                  >
+                    <span>Architecture</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+
+                  <div className="flex items-center gap-2 ml-auto">
+                    <a
+                      href={project.links.github}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg text-text-subtle hover:text-text-main hover:bg-surface-hover text-xs font-medium transition-colors"
+                    >
+                      <GithubIcon className="w-4 h-4" />
+                      <span>Source</span>
+                    </a>
+
+                    <a
+                      href={project.links.liveDemo}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 min-h-11 px-3.5 rounded-lg bg-brand-primary hover:bg-brand-primary-hover text-black font-semibold text-xs transition-colors"
+                    >
+                      <span>Live Demo</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </article>
           ))}
         </div>
       </div>

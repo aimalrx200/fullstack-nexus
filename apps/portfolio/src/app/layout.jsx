@@ -19,33 +19,34 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata = {
   title: {
-    default: "Aimal Khan — Full-Stack Systems & Distributed Architect",
+    default: "Aimal Khan — Full-Stack Developer (MERN & Next.js)",
     template: "%s | Aimal Khan",
   },
   description:
-    "Systems & Full-Stack Engineer Portfolio and Monorepo Project Showcase — distributed systems, full-stack web architectures, and production engineering.",
+    "Full-stack developer with 2+ years of hands-on experience building high-performance MERN and Next.js web applications, real-time WebSocket systems, and scalable REST APIs.",
   keywords: [
-    "Full-Stack Engineer",
-    "Distributed Systems",
+    "Full-Stack Developer",
+    "MERN Stack",
     "Next.js",
     "React",
     "Node.js",
+    "WebSockets",
+    "Redis",
     "Aimal Khan",
-    "Nexus Systems",
   ],
   authors: [{ name: "Aimal Khan", url: "https://github.com/aimalrx200" }],
   openGraph: {
-    title: "Aimal Khan — Full-Stack Systems & Distributed Architect",
+    title: "Aimal Khan — Full-Stack Developer (MERN & Next.js)",
     description:
-      "Systems & Full-Stack Engineer Portfolio and Monorepo Project Showcase.",
+      "Full-stack developer building high-performance MERN & Next.js applications, real-time WebSocket systems, and scalable REST APIs.",
     type: "website",
     locale: "en_US",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Aimal Khan — Full-Stack Systems & Distributed Architect",
+    title: "Aimal Khan — Full-Stack Developer (MERN & Next.js)",
     description:
-      "Systems & Full-Stack Engineer Portfolio and Monorepo Project Showcase.",
+      "Full-stack developer building high-performance MERN & Next.js applications, real-time WebSocket systems, and scalable REST APIs.",
   },
 };
 

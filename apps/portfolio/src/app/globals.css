@@ -5,7 +5,6 @@
 
 @layer base {
   :root {
-    /* 1. Signals to the rendering engine not to force-invert colors */
     color-scheme: only dark;
   }
 
@@ -24,12 +23,9 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* Ensures all labels and data pills look sharp, modern, and aligned */
   .font-mono {
     font-family: var(--font-mono);
-    font-feature-settings:
-      "tnum" 1,
-      "cv05" 1;
+    font-feature-settings: "tnum" 1;
     letter-spacing: -0.01em;
   }
 
@@ -52,4 +48,17 @@
     background-color 0.2s ease,
     border-color 0.2s ease,
     transform 0.2s ease;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 150ms ease-out;
 }

@@ -3,15 +3,19 @@
 // apps/portfolio/src/components/layout/Navbar.jsx
 
 import { useState, useEffect } from "react";
+import { Search } from "lucide-react";
 import { LiveGatewayPing } from "../telemetry/LiveGatewayPing";
-import { GithubIcon } from "../common/Icons";
-import { ContactModal } from "../contact/ContactModal";
-import { SkillsModal } from "../skills/SkillsModal";
+import { GithubIcon, LinkedinIcon } from "../common/Icons";
 
-export function Navbar() {
+const NAV_LINKS = [
+  { href: "#projects", label: "Projects" },
+  { href: "#topology", label: "Architecture" },
+  { href: "#skills", label: "Skills" },
+  { href: "#contact", label: "Contact" },
+];
+
+export function Navbar({ onOpenContact, onOpenCommandPalette }) {
   const [scrolled, setScrolled] = useState(false);
-  const [isContactOpen, setIsContactOpen] = useState(false);
-  const [isSkillsOpen, setIsSkillsOpen] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -22,117 +26,108 @@ export function Navbar() {
   }, []);
 
   return (
-    <>
-      <header
-        className={`fixed border-b border-surface-border/60 top-0 left-0 right-0 z-40 transition-all duration-200 ${
-          scrolled
-            ? "bg-surface-app/80 backdrop-blur-md py-2.5 sm:py-3"
-            : "bg-transparent py-3 sm:py-4.5"
-        }`}
-      >
-        <div className="w-full px-3 sm:px-6 lg:px-8 flex items-center justify-between">
-          {/* Left: Brand Identity & Telemetry */}
-          <div className="flex items-center gap-2 sm:gap-3.5 min-w-0">
-            <a
-              href="#"
-              className="flex items-center gap-2 text-text-main group focus:outline-none shrink-0"
-              aria-label="Nexus Systems Home"
-              title="Nexus Systems"
-            >
-              {/* Minimalist Multi-Tier Mark */}
-              <div className="flex items-center justify-center h-7 w-7 sm:h-8 sm:w-8 rounded-lg bg-surface-card border border-surface-border group-hover:border-text-subtle/50 group-hover:bg-surface-hover transition-all shrink-0">
-                <svg
-                  viewBox="0 0 24 24"
-                  className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-current fill-none stroke-[1.8] stroke-linecap-round stroke-linejoin-round group-hover:scale-105 transition-transform"
-                >
-                  <path d="M12 2L2 7l10 5 10-5-10-5z" />
-                  <path d="M2 17l10 5 10-5" className="opacity-60" />
-                  <path d="M2 12l10 5 10-5" />
-                </svg>
-              </div>
-
-              {/* Brand Title */}
-              <span className="font-semibold text-xs sm:text-sm tracking-tight text-text-main group-hover:text-text-subtle transition-colors whitespace-nowrap">
-                Nexus Systems
-              </span>
-            </a>
-
-            {/* Live Gateway Ping Telemetry */}
-            <div className="shrink-0">
-              <LiveGatewayPing />
+    <header
+      className={`fixed top-0 left-0 right-0 z-40 border-b border-surface-border transition-colors duration-200 ${
+        scrolled
+          ? "bg-surface-app/90 backdrop-blur-md"
+          : "bg-surface-app/75 backdrop-blur-sm"
+      }`}
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        {/* Left: Brand Identity & Honest Telemetry */}
+        <div className="flex items-center gap-3 min-w-0">
+          <a
+            href="#top"
+            className="flex items-center gap-2.5 text-text-main group focus:outline-none min-h-11 shrink-0"
+            aria-label="Aimal Khan — Nexus Systems Home"
+          >
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-surface-card border border-surface-border group-hover:border-text-subtle/60 group-hover:bg-surface-hover transition-colors shrink-0">
+              <svg
+                viewBox="0 0 24 24"
+                className="w-4 h-4 stroke-current fill-none stroke-[1.8] stroke-linecap-round stroke-linejoin-round"
+                aria-hidden="true"
+              >
+                <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                <path d="M2 17l10 5 10-5" className="opacity-60" />
+                <path d="M2 12l10 5 10-5" />
+              </svg>
             </div>
-          </div>
+            <span className="font-semibold text-sm tracking-tight text-text-main whitespace-nowrap">
+              Aimal Khan
+            </span>
+          </a>
 
-          {/* Right: Actions Group */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* 1. Skills Button */}
-            <button
-              type="button"
-              onClick={() => setIsSkillsOpen(true)}
-              className="flex items-center justify-center h-8 w-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-lg border border-surface-border bg-surface-card/60 hover:bg-surface-hover text-text-subtle hover:text-text-main transition-all text-xs font-medium tracking-tight cursor-pointer active:scale-95"
-              title="View Skills"
-              aria-label="View Skills"
-            >
-              {/* Mobile Icon: Terminal Prompt (>_) */}
-              <svg
-                viewBox="0 0 24 24"
-                className="w-3.5 h-3.5 stroke-current fill-none stroke-2 stroke-linecap-round stroke-linejoin-round sm:hidden"
-              >
-                <polyline points="4 17 10 11 4 5" />
-                <line x1="12" y1="19" x2="20" y2="19" />
-              </svg>
-              {/* Desktop Text */}
-              <span className="hidden sm:inline">Skills</span>
-            </button>
-
-            {/* 2. GitHub Source Link */}
-            <a
-              href="https://github.com/aimalrx200/fullstack-nexus"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center h-8 w-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-lg border border-surface-border bg-surface-card/60 hover:bg-surface-hover text-text-subtle hover:text-text-main transition-all text-xs font-medium tracking-tight group"
-              title="View Monorepo on GitHub"
-              aria-label="View Monorepo on GitHub"
-            >
-              <GithubIcon className="w-3.5 h-3.5 opacity-75 group-hover:opacity-100 transition-opacity" />
-              <span className="hidden sm:inline sm:ml-1.5">GitHub</span>
-              <span className="hidden sm:inline text-[11px] text-text-subtle/70 group-hover:text-text-subtle ml-1 transition-colors">
-                ↗
-              </span>
-            </a>
-
-            {/* 3. Contact Button */}
-            <button
-              type="button"
-              onClick={() => setIsContactOpen(true)}
-              className="flex items-center justify-center h-8 w-8 sm:w-auto sm:px-3.5 sm:py-1.5 rounded-lg bg-text-main text-surface-app hover:opacity-90 font-medium text-xs tracking-tight transition-all cursor-pointer active:scale-95 forced-color-adjust-none"
-              title="Open Contact Modal"
-              aria-label="Open Contact Modal"
-            >
-              {/* Mobile Icon (Envelope) */}
-              <svg
-                viewBox="0 0 24 24"
-                className="w-3.5 h-3.5 stroke-current fill-none stroke-2 stroke-linecap-round stroke-linejoin-round sm:hidden"
-              >
-                <rect width="20" height="16" x="2" y="4" rx="2" />
-                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-              </svg>
-              {/* Desktop Text */}
-              <span className="hidden sm:inline">Contact</span>
-            </button>
+          <div className="hidden xs:block sm:block shrink-0">
+            <LiveGatewayPing compact />
           </div>
         </div>
-      </header>
 
-      {/* Modals with isolated scrolling & Escape handlers */}
-      <SkillsModal
-        isOpen={isSkillsOpen}
-        onClose={() => setIsSkillsOpen(false)}
-      />
-      <ContactModal
-        isOpen={isContactOpen}
-        onClose={() => setIsContactOpen(false)}
-      />
-    </>
+        {/* Center: Section Navigation */}
+        <nav
+          aria-label="Primary Navigation"
+          className="hidden md:flex items-center gap-1"
+        >
+          {NAV_LINKS.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              className="px-3 py-2 rounded-lg text-xs font-medium text-text-subtle hover:text-text-main hover:bg-surface-hover transition-colors"
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
+
+        {/* Right: Actions & Real Social Links */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Command Palette Trigger */}
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            className="flex items-center justify-center gap-2 min-h-11 min-w-11 sm:min-h-9 sm:min-w-0 sm:px-3 rounded-lg border border-surface-border bg-surface-card hover:bg-surface-hover text-text-subtle hover:text-text-main transition-colors text-xs cursor-pointer"
+            title="Open Command Palette (⌘K)"
+            aria-label="Open Command Palette"
+          >
+            <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <kbd className="hidden sm:inline font-mono text-xs text-text-subtle">
+              ⌘K
+            </kbd>
+          </button>
+
+          {/* GitHub */}
+          <a
+            href="https://github.com/aimalrx200"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 rounded-lg border border-surface-border bg-surface-card hover:bg-surface-hover text-text-subtle hover:text-text-main transition-colors"
+            title="GitHub (aimalrx200)"
+            aria-label="GitHub Profile"
+          >
+            <GithubIcon className="w-4 h-4" />
+          </a>
+
+          {/* LinkedIn */}
+          <a
+            href="https://www.linkedin.com/in/aimalrx"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden sm:flex items-center justify-center min-h-9 min-w-9 rounded-lg border border-surface-border bg-surface-card hover:bg-surface-hover text-text-subtle hover:text-text-main transition-colors"
+            title="LinkedIn (aimalrx)"
+            aria-label="LinkedIn Profile"
+          >
+            <LinkedinIcon className="w-4 h-4" />
+          </a>
+
+          {/* Contact CTA */}
+          <button
+            type="button"
+            onClick={onOpenContact}
+            className="flex items-center justify-center min-h-11 sm:min-h-9 px-3.5 rounded-lg bg-text-main text-surface-app hover:opacity-90 font-medium text-xs tracking-tight transition-opacity cursor-pointer"
+          >
+            Contact
+          </button>
+        </div>
+      </div>
+    </header>
   );
 }

@@ -4,26 +4,36 @@ export function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="w-full py-3.5 sm:py-4 border-t border-surface-border/60 bg-surface-app text-xs text-text-subtle shrink-0 select-none">
-      <div className="w-full px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-0 font-mono text-[11px] sm:text-xs">
-        {/* Left: Copyright & Brand */}
-        <p className="text-text-subtle/80">
-          © {currentYear} Nexus Systems • Distributed Engineering
+    <footer className="w-full py-5 border-t border-surface-border bg-surface-app text-xs text-text-subtle">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-xs">
+        <p className="text-text-subtle">
+          © {currentYear} Aimal Khan · Full-Stack Developer (MERN &amp; Next.js)
         </p>
 
-        {/* Right: Direct Attribution Link */}
-        <a
-          href="https://github.com/aimalrx200"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-text-subtle hover:text-text-main transition-colors inline-flex items-center gap-1"
-        >
-          <span>Crafted by</span>
-          <span className="text-text-main hover:underline underline-offset-4 decoration-emerald-400">
-            Aimal Khan
-          </span>
-          <span className="text-[10px] text-text-subtle/50">↗</span>
-        </a>
+        <div className="flex items-center gap-5">
+          <a
+            href="https://github.com/aimalrx200"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-text-subtle hover:text-text-main transition-colors"
+          >
+            GitHub ↗
+          </a>
+          <a
+            href="https://www.linkedin.com/in/aimalrx"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-text-subtle hover:text-text-main transition-colors"
+          >
+            LinkedIn ↗
+          </a>
+          <a
+            href="#top"
+            className="text-text-subtle hover:text-brand-primary transition-colors"
+          >
+            Back to top ↑
+          </a>
+        </div>
       </div>
     </footer>
   );

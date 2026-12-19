@@ -29,8 +29,8 @@ export const SKILLS_CATEGORIES = [
     name: "Modern Frontend Engineering",
     description: "High-performance reactive interfaces and state management.",
     skills: [
-      { name: "React 19 & React Router v7", level: "Expert" },
-      { name: "Tailwind CSS v4 & Cyber Design Systems", level: "Expert" },
+      { name: "Next.js 16 & React 19", level: "Expert" },
+      { name: "Tailwind CSS v4 & Design Systems", level: "Expert" },
       { name: "TanStack React Query v5", level: "Expert" },
       { name: "Redux Toolkit & Middleware Pipelines", level: "Advanced" },
       { name: "Framer Motion Micro-Animations", level: "Advanced" },

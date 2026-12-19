@@ -1,61 +1,54 @@
+"use client";
+
 // apps/portfolio/src/components/contact/ContactSection.jsx
 
-import { Mail, ArrowUpRight, Sparkles } from "lucide-react";
+import { Mail, ArrowUpRight } from "lucide-react";
 import { GithubIcon, LinkedinIcon } from "../common/Icons";
 
-export function ContactSection() {
+export function ContactSection({ onOpenContactModal }) {
   return (
-    <section
-      id="contact"
-      className="py-24 border-t border-surface-border bg-surface-app relative overflow-hidden"
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center relative z-10">
-        {/* Section Pill */}
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-brand-primary/30 bg-brand-primary/10 text-brand-primary text-xs font-semibold uppercase tracking-wider mb-3">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Get in Touch</span>
-        </div>
+    <section id="contact" className="py-16 sm:py-24 bg-surface-app">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center">
+        <span className="inline-block font-mono text-xs uppercase tracking-widest text-brand-primary mb-2">
+          Direct Channels
+        </span>
 
-        {/* Heading */}
-        <h2 className="text-3xl sm:text-4xl font-bold text-text-main tracking-tight">
-          Let’s build something great together.
+        <h2 className="text-2xl sm:text-4xl font-bold text-text-main tracking-tight">
+          Let&apos;s build something great together.
         </h2>
 
-        {/* Subtitle */}
         <p className="mt-3 text-sm sm:text-base text-text-subtle max-w-xl mx-auto leading-relaxed">
-          Open to full-stack engineering opportunities, exciting product builds,
-          and collaborations. Feel free to reach out anytime.
+          Open to full-stack developer roles, freelance projects, and
+          product engineering collaborations.
         </p>
 
-        {/* Contact Links */}
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5 text-xs">
-          {/* Email Button */}
-          <a
-            href="mailto:contact@example.com"
-            className="flex items-center gap-2 px-5 py-3 rounded-xl bg-brand-primary text-black font-semibold uppercase tracking-wider hover:bg-brand-primary-hover shadow-lg shadow-brand-primary/20 transition-all cursor-pointer"
+        {/* Contact Links (>= 44px touch targets) */}
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs">
+          <button
+            type="button"
+            onClick={onOpenContactModal}
+            className="inline-flex items-center justify-center gap-2 min-h-11 px-5 py-2.5 rounded-xl bg-brand-primary text-black font-semibold uppercase tracking-wider hover:bg-brand-primary-hover transition-colors cursor-pointer"
           >
             <Mail className="w-4 h-4" />
-            <span>Send Email</span>
-          </a>
+            <span>Open Contact Card</span>
+          </button>
 
-          {/* GitHub Profile */}
           <a
             href="https://github.com/aimalrx200"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-5 py-3 rounded-xl border border-surface-border bg-surface-card text-text-main font-semibold uppercase tracking-wider hover:bg-surface-hover hover:border-brand-primary/40 transition-all"
+            className="inline-flex items-center justify-center gap-2 min-h-11 px-5 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-main font-semibold uppercase tracking-wider hover:bg-surface-hover hover:border-text-subtle/50 transition-colors"
           >
             <GithubIcon className="w-4 h-4" />
-            <span>GitHub Profile</span>
+            <span>GitHub</span>
             <ArrowUpRight className="w-3.5 h-3.5 text-text-subtle" />
           </a>
 
-          {/* LinkedIn Profile */}
           <a
-            href="https://linkedin.com"
+            href="https://www.linkedin.com/in/aimalrx"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-5 py-3 rounded-xl border border-surface-border bg-surface-card text-text-main font-semibold uppercase tracking-wider hover:bg-surface-hover hover:border-brand-primary/40 transition-all"
+            className="inline-flex items-center justify-center gap-2 min-h-11 px-5 py-2.5 rounded-xl border border-surface-border bg-surface-card text-text-main font-semibold uppercase tracking-wider hover:bg-surface-hover hover:border-text-subtle/50 transition-colors"
           >
             <LinkedinIcon className="w-4 h-4" />
             <span>LinkedIn</span>
@@ -63,9 +56,8 @@ export function ContactSection() {
           </a>
         </div>
 
-        {/* Response Guarantee Badge */}
-        <div className="mt-8 inline-flex items-center gap-2 text-xs text-text-subtle">
-          <span className="w-2 h-2 rounded-full bg-status-success animate-pulse" />
+        <div className="mt-8 inline-flex items-center gap-2 text-xs font-mono text-text-subtle">
+          <span className="w-2 h-2 rounded-full bg-status-success" />
           <span>Typically responds within 24 hours</span>
         </div>
       </div>
