@@ -1,0 +1,62 @@
+/* apps/nexus-commerce/frontend/src/styles/utilities/animations.css */
+
+/* Gentle ambient breathing pulse */
+@keyframes ambient-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Subtle, low-contrast ambient shimmer wave */
+@keyframes soft-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes pulse-slow {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.88;
+    transform: scale(0.99);
+  }
+}
+
+.animate-pulse {
+  animation: ambient-pulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite !important;
+}
+
+.animate-pulse-slow {
+  animation: pulse-slow 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.shimmer-wave {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-wave::after {
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.02) 20%,
+    rgba(255, 255, 255, 0.06) 50%,
+    transparent 80%
+  );
+  animation: soft-shimmer 2.4s ease-in-out infinite;
+  content: "";
+}

@@ -1,0 +1,36 @@
+/* apps/portfolio/src/styles/theme.css */
+
+@theme {
+  /* Minimalist Brand Accent (Clean Emerald / Neutral) */
+  --color-brand-primary: #10b981;
+  --color-brand-primary-hover: #059669;
+  --color-brand-secondary: #3b82f6;
+
+  /* Surfaces: Deep Minimal Dark Canvas */
+  --color-surface-app: #09090b;
+  --color-surface-card: #121215;
+  --color-surface-hover: #18181b;
+  --color-surface-border: #27272a;
+
+  /* Typography: High-contrast, clean neutral scales */
+  --color-text-main: #fafafa;
+  --color-text-subtle: #a1a1aa;
+  --color-text-muted: #71717a;
+
+  /* Status Colors */
+  --color-status-success: #10b981;
+  --color-status-warning: #f59e0b;
+  --color-status-danger: #ef4444;
+
+  /* Modern Editorial Typography (No typewriter/terminal fonts) */
+  --font-sans:
+    "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
+  --font-sans-main:
+    "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
+
+  /* Replaces typewriter mono with sleek tabular data typography */
+  --font-mono:
+    "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}

@@ -1,0 +1,17 @@
+# 1. Enforce LF for all text and code files across all operating systems
+* text=auto eol=lf
+
+# 2. Critical: Shell scripts & Husky hooks MUST always be LF
+.husky/* text eol=lf
+*.sh text eol=lf
+
+# 3. Prevent Git from corrupting binary assets in your portfolio & apps
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.svg binary
+*.ico binary
+*.mp3 binary
+*.woff binary
+*.woff2 binary
