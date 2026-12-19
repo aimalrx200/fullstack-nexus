@@ -1,3 +1,5 @@
+"use client";
+
 // apps/portfolio/src/components/projects/ProjectRegistryGrid.jsx
 
 import { useMemo } from "react";

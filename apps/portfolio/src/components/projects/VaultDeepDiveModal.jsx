@@ -1,3 +1,5 @@
+"use client";
+
 // apps/portfolio/src/components/projects/VaultDeepDiveModal.jsx
 
 import { X, Sparkles, ExternalLink, CheckCircle2 } from "lucide-react";

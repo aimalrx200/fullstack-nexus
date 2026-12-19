@@ -1,3 +1,5 @@
+"use client";
+
 // apps/portfolio/src/components/contact/ContactModal.jsx
 
 import { useState, useEffect, useRef } from "react";

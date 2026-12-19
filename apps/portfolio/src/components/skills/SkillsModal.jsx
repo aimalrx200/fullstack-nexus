@@ -1,3 +1,5 @@
+"use client";
+
 // apps/portfolio/src/components/skills/SkillsModal.jsx
 
 import { useEffect, useRef } from "react";

@@ -1,10 +1,10 @@
-// apps/portfolio/src/App.jsx
+// apps/portfolio/src/app/page.jsx
 
-import { Navbar } from "./components/layout/Navbar";
-import { PerspectiveCarousel } from "./components/projects/PerspectiveCarousel";
-import { Footer } from "./components/layout/Footer";
+import { Navbar } from "../components/layout/Navbar";
+import { PerspectiveCarousel } from "../components/projects/PerspectiveCarousel";
+import { Footer } from "../components/layout/Footer";
 
-export function App() {
+export default function PortfolioPage() {
   return (
     <div className="min-h-dvh w-full bg-surface-app text-text-main flex flex-col justify-between font-sans-main overflow-x-hidden selection:bg-neutral-800 selection:text-neutral-100 antialiased">
       {/* 1. Header / Navbar */}

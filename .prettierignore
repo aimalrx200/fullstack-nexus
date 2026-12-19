@@ -3,6 +3,7 @@ node_modules/
 dist/
 build/
 coverage/
+.next/
 
 # Ignore local environment files and secrets
 .env

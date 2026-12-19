@@ -1,3 +1,5 @@
+"use client";
+
 // apps/portfolio/src/components/projects/PerspectiveCarousel.jsx
 
 import { useState, useEffect, useRef, memo, useCallback } from "react";

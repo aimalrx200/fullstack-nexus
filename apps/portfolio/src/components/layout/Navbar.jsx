@@ -1,3 +1,5 @@
+"use client";
+
 // apps/portfolio/src/components/layout/Navbar.jsx
 
 import { useState, useEffect } from "react";

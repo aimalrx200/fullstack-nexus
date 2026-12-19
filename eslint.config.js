@@ -8,7 +8,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import eslintConfigPrettier from "eslint-config-prettier/flat";
 
 export default defineConfig([
-  globalIgnores(["dist", "build", "coverage", "node_modules"]),
+  globalIgnores(["dist", "build", "coverage", "node_modules", ".next"]),
 
   // --- 1. FRONTEND CONFIG (VITE & REACT) ---
   {
@@ -29,6 +29,14 @@ export default defineConfig([
     },
     rules: {
       "no-unused-vars": ["error", { varsIgnorePattern: "^[A-Z_]" }],
+    },
+  },
+
+  // --- 1.5 NEXT.JS PORTFOLIO OVERRIDES ---
+  {
+    files: ["apps/portfolio/**/*.{js,jsx}"],
+    rules: {
+      "react-refresh/only-export-components": "off",
     },
   },
 

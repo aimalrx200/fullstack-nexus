@@ -5,24 +5,22 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "dev": "next dev -p 5174",
+    "build": "next build",
+    "start": "next start -p 5174"
   },
   "dependencies": {
-    "@tailwindcss/vite": "^4.3.2",
     "framer-motion": "^12.43.0",
     "lucide-react": "^1.28.0",
+    "next": "^16.5.3",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7",
-    "tailwindcss": "^4.3.2"
+    "react-dom": "^19.2.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.3",
     "postcss": "^8.5.32",
-    "vite": "^8.1.4"
+    "tailwindcss": "^4.3.2"
   }
 }

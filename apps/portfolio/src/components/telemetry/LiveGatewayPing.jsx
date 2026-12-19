@@ -1,3 +1,5 @@
+"use client";
+
 // apps/portfolio/src/components/telemetry/LiveGatewayPing.jsx
 
 import { useState, useEffect } from "react";

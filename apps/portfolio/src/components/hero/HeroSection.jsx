@@ -1,3 +1,5 @@
+"use client";
+
 // apps/portfolio/src/components/hero/HeroSection.jsx
 
 import { ArrowRight, Zap, Lock, Shield, Layers, Sparkles } from "lucide-react";
