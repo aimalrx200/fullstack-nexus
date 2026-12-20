@@ -19,7 +19,8 @@
   },
   "scripts": {
     "dev": "nodemon",
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "seed:products": "node scripts/seedProducts.mjs"
   },
   "dependencies": {
     "@googlemaps/google-maps-services-js": "^3.4.0",
