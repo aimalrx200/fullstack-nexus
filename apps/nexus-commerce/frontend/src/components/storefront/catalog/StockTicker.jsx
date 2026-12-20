@@ -20,7 +20,7 @@ export function StockTicker({
 
   if (stock <= 0) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/20 text-[11px] font-mono font-semibold">
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/12 text-rose-700 dark:text-rose-400 border border-rose-500/25 text-[11px] font-mono font-semibold">
         Out of Stock
       </span>
     );
@@ -32,8 +32,8 @@ export function StockTicker({
     <span
       className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono font-medium border transition-colors ${
         isLowStock
-          ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-          : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+          ? "bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25"
+          : "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25"
       }`}
     >
       <Radio className={`w-3 h-3 ${isLowStock ? "animate-pulse" : ""}`} />

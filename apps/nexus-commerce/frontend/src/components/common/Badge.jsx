@@ -18,11 +18,14 @@ export function Badge({
 
   const variantStyles = {
     default: "bg-surface-elevated text-text-muted border-border-main",
-    success: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-    warning: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-    danger: "bg-rose-500/10 text-rose-400 border-rose-500/20",
+    success:
+      "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
+    warning:
+      "bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25",
+    danger:
+      "bg-rose-500/12 text-rose-700 dark:text-rose-400 border-rose-500/25",
     brand: "bg-brand-primary/10 text-brand-primary border-brand-primary/25",
-    glow: "bg-indigo-500/10 text-indigo-400 border-indigo-500/30 shadow-[0_0_12px_rgba(99,102,241,0.25)]",
+    glow: "bg-indigo-500/12 text-indigo-700 dark:text-indigo-400 border-indigo-500/30 shadow-[0_0_12px_rgba(99,102,241,0.25)]",
   };
 
   return (
