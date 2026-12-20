@@ -25,7 +25,7 @@ export function StripeCardElement({ onChange }) {
             style: {
               base: {
                 fontSize: "13px",
-                color: "#f8fafc",
+                color: "#000000",
                 fontFamily: "Inter, sans-serif",
                 "::placeholder": {
                   color: "#64748b",

@@ -18,6 +18,49 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+@layer base {
+  input,
+  select,
+  textarea {
+    color: var(--color-text-main);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-text-faint);
+    opacity: 1;
+  }
+}
+
+/* Theme-aware overrides for react-international-phone */
+.phone-input-wrapper {
+  --react-international-phone-height: 44px;
+  --react-international-phone-background-color: var(--color-surface-elevated);
+  --react-international-phone-text-color: var(--color-text-main);
+  --react-international-phone-font-size: 0.75rem;
+  --react-international-phone-border-radius: 0.75rem;
+  --react-international-phone-border-color: var(--color-border-main);
+  --react-international-phone-country-selector-background-color: var(
+    --color-surface-card
+  );
+  --react-international-phone-country-selector-background-color-hover: var(
+    --color-surface-hover
+  );
+  --react-international-phone-country-selector-border-color: var(
+    --color-border-main
+  );
+  --react-international-phone-dropdown-item-background-color: var(
+    --color-surface-card
+  );
+  --react-international-phone-dropdown-item-text-color: var(--color-text-main);
+  --react-international-phone-dropdown-item-dial-code-color: var(
+    --color-text-muted
+  );
+  --react-international-phone-selected-dropdown-item-background-color: var(
+    --color-surface-hover
+  );
+}
+
 /* Minimalist Modern Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
