@@ -8,7 +8,11 @@ import { calculateShippingQuote } from "#services/googleMapsService.js";
 import { broadcastNewOrder } from "#websockets/wsBroadcaster.js";
 import { enqueueJob, JOB_TYPES } from "#services/jobQueue.js";
 import currency from "currency.js";
-import { commitInventoryDeduction } from "#services/inventoryLockService.js";
+import {
+  commitInventoryDeduction,
+  acquireInventoryHold,
+  releaseInventoryHold,
+} from "#services/inventoryLockService.js";
 
 /**
  * Creates a new order from an active Cart (Guest or Authenticated)
@@ -25,7 +29,7 @@ export const createOrder = asyncHandler(async (req, res) => {
     idempotencyKey,
   } = req.body;
 
-  const userId = req.user?.id;
+  const userId = req.user?._id || req.user?.id;
   const headerGuestId = req.headers["x-guest-session-id"];
   const bodyGuestId =
     typeof cartId === "string" && cartId.startsWith("guest_") ? cartId : null;
@@ -60,19 +64,29 @@ export const createOrder = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Your shopping bag is empty." });
   }
 
+  // Filter out any dead/deleted variants
+  const validCartItems = cart.items.filter(
+    (item) => item.variantId && item.productId,
+  );
+
+  if (validCartItems.length === 0) {
+    return res.status(400).json({
+      success: false,
+      message: "The items in your bag are no longer available.",
+    });
+  }
+
   const isPKR = shippingAddress.countryCode === "PK";
   const currencyCode = isPKR ? "PKR" : "USD";
 
-  // Server-Authoritative Price Calculation for both currencies
+  // 2. Server-Authoritative Price Calculation
   let subtotalUSD = currency(0);
   let subtotalPKR = currency(0);
   const orderItems = [];
 
-  for (const item of cart.items) {
+  for (const item of validCartItems) {
     const variant = item.variantId;
     const product = item.productId;
-
-    if (!variant || !product) continue;
 
     const unitPriceUSD = variant.priceOverrideUSD || product.basePriceUSD || 0;
     const unitPricePKR =
@@ -100,6 +114,29 @@ export const createOrder = asyncHandler(async (req, res) => {
     });
   }
 
+  // 3. Acquire 10-Minute Hold to Prevent Race Conditions During Checkout
+  const activeSessionId = guestSessionId || userId || `sess_${Date.now()}`;
+  for (const item of validCartItems) {
+    const holdRes = await acquireInventoryHold({
+      variantId: item.variantId._id,
+      sessionId: activeSessionId,
+      cartId: cart._id,
+      quantity: Number(item.quantity),
+    });
+
+    if (!holdRes.success) {
+      // Compensating action: release any holds already acquired in this loop
+      await releaseInventoryHold(activeSessionId, cart._id);
+      return res.status(409).json({
+        success: false,
+        message:
+          holdRes.message ||
+          `Variant ${item.variantId.title || "item"} is out of stock.`,
+      });
+    }
+  }
+
+  // 4. Calculate Shipping Quote
   const shippingQuote = await calculateShippingQuote({
     destinationAddress: `${shippingAddress.street}, ${shippingAddress.city}, ${shippingAddress.country}`,
     destinationCity: shippingAddress.city,
@@ -109,6 +146,7 @@ export const createOrder = asyncHandler(async (req, res) => {
   const shippingFeeUSD = shippingQuote.shippingFeeUSD || 2.5;
   const shippingFeePKR = shippingQuote.shippingFeePKR || 350;
 
+  // 5. Coupon Calculation
   let discountUSD = currency(0);
   let discountPKR = currency(0);
   if (cart.appliedCoupon?.discountPercent > 0) {
@@ -128,9 +166,12 @@ export const createOrder = asyncHandler(async (req, res) => {
     .subtract(discountPKR).value;
   const orderNumber = `NEX-${Date.now().toString().slice(-6)}`;
 
+  // 6. Create Order Record
+  const isCOD = paymentMethod === "cod";
+
   const order = await Order.create({
     orderNumber,
-    userId: req.user?.id || null,
+    userId: userId || null,
     cartId: cart._id,
     customerEmail: customerEmail.toLowerCase().trim(),
     customerPhone,
@@ -156,18 +197,21 @@ export const createOrder = asyncHandler(async (req, res) => {
     },
     paymentMethod,
     paymentStatus: "pending",
-    fulfillmentStatus: paymentMethod === "cod" ? "confirmed" : "unfulfilled",
+    fulfillmentStatus: isCOD ? "confirmed" : "unfulfilled",
     timeline: [
       {
-        status: "Order Created",
-        note: `Order booked via ${paymentMethod.toUpperCase()}`,
+        status: isCOD ? "Order Confirmed (COD)" : "Order Created",
+        note: isCOD
+          ? "Booking confirmed via Cash on Delivery. Dispatched for fulfillment."
+          : `Order placed via ${paymentMethod.toUpperCase()}. Awaiting payment confirmation.`,
         triggeredBy: req.user?.name || "customer",
       },
     ],
   });
 
-  if (paymentMethod === "cod") {
-    // Deduct physical warehouse stock immediately and clear inventory hold for cart
+  // 7. Cash on Delivery (COD) Immediate Commitment:
+  // Deduct physical warehouse stock immediately and clear the temporary hold
+  if (isCOD) {
     await commitInventoryDeduction(order.items, cart._id);
   }
 
@@ -177,10 +221,10 @@ export const createOrder = asyncHandler(async (req, res) => {
       { code: cart.appliedCoupon.code },
       {
         $inc: { currentUsageCount: 1 },
-        ...(req.user?.id && {
+        ...(userId && {
           $push: {
             usedBy: {
-              userId: req.user.id,
+              userId,
               orderId: order._id,
               usedAt: new Date(),
             },
@@ -190,6 +234,7 @@ export const createOrder = asyncHandler(async (req, res) => {
     );
   }
 
+  // 8. Payment Gateway Integration
   const gateway = PaymentGatewayFactory.getAdapter(paymentMethod);
   const paymentResult = await gateway.initiatePayment({
     order,
@@ -240,7 +285,9 @@ export const getOrderById = asyncHandler(async (req, res) => {
     req.user?.role,
   );
   const isRegisteredOwner =
-    req.user && order.userId && req.user.id === order.userId.toString();
+    req.user &&
+    order.userId &&
+    (req.user._id || req.user.id) === order.userId.toString();
   const isGuestVerified =
     !order.userId &&
     queryEmail &&
@@ -270,7 +317,8 @@ export const getCustomerOrders = asyncHandler(async (req, res) => {
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
   const skip = (page - 1) * limit;
 
-  const query = { userId: req.user.id };
+  const userId = req.user?._id || req.user?.id;
+  const query = { userId };
 
   const [orders, totalCount] = await Promise.all([
     Order.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),

@@ -29,7 +29,7 @@ export const handleStripeWebhook = async (req, res) => {
     return res.status(400).send(`Webhook Signature Error: ${err.message}`);
   }
 
-  // 1. Idempotency Deduplication Gate
+  // 1. Idempotency Deduplication Gate (Prevents processing the same Stripe event twice)
   const existing = await WebhookEvent.findOne({ eventId: event.id });
   if (existing) {
     logger.info({ msg: "Stripe webhook duplicate ignored", eventId: event.id });
@@ -48,11 +48,44 @@ export const handleStripeWebhook = async (req, res) => {
     const paymentIntent = event.data.object;
     const { orderId, orderNumber } = paymentIntent.metadata || {};
 
-    // Atomic compare-and-swap on paymentStatus avoids duplicate deduction races
+    // Check if order was already paid via direct client confirmation
+    const existingOrder = await Order.findById(orderId);
+    if (!existingOrder) {
+      return res.status(404).json({ error: "Order not found" });
+    }
+
+    if (existingOrder.paymentStatus === "paid") {
+      logger.info({
+        msg: "Order already confirmed via direct confirm; webhook deduplicated",
+        orderNumber: existingOrder.orderNumber,
+        paymentIntentId: paymentIntent.id,
+      });
+
+      // Ensure transaction record is upserted idempotently
+      await PaymentTransaction.findOneAndUpdate(
+        { gatewayTransactionId: paymentIntent.id },
+        {
+          $setOnInsert: {
+            orderId: existingOrder._id,
+            orderNumber: orderNumber || existingOrder.orderNumber,
+            gateway: "stripe",
+            amount: existingOrder.pricing.total,
+            currency: existingOrder.pricing.currency,
+            status: "success",
+            rawGatewayResponse: paymentIntent,
+          },
+        },
+        { upsert: true, returnDocument: "after" },
+      );
+
+      return res.status(200).json({ received: true, alreadyConfirmed: true });
+    }
+
+    // Atomic compare-and-swap if webhook arrives first
     const order = await Order.findOneAndUpdate(
       { _id: orderId, paymentStatus: { $ne: "paid" } },
       { $set: { paymentStatus: "paid" } },
-      { new: true },
+      { returnDocument: "after" },
     );
 
     if (order) {
@@ -83,19 +116,24 @@ export const handleStripeWebhook = async (req, res) => {
       // Deduct warehouse stock and clean hold records atomically
       await commitInventoryDeduction(order.items, order.cartId);
 
-      await PaymentTransaction.create({
-        orderId: order._id,
-        orderNumber: orderNumber || order.orderNumber,
-        gateway: "stripe",
-        gatewayTransactionId: paymentIntent.id,
-        amount: order.pricing.total,
-        currency: order.pricing.currency,
-        status: "success",
-        rawGatewayResponse: paymentIntent,
-      });
+      await PaymentTransaction.findOneAndUpdate(
+        { gatewayTransactionId: paymentIntent.id },
+        {
+          $setOnInsert: {
+            orderId: order._id,
+            orderNumber: orderNumber || order.orderNumber,
+            gateway: "stripe",
+            amount: order.pricing.total,
+            currency: order.pricing.currency,
+            status: "success",
+            rawGatewayResponse: paymentIntent,
+          },
+        },
+        { upsert: true, returnDocument: "after" },
+      );
 
       logger.info({
-        msg: "💳 Stripe payment processed & stock deducted atomically",
+        msg: "💳 Stripe payment processed & stock deducted atomically via webhook",
         orderNumber: order.orderNumber,
         paymentIntentId: paymentIntent.id,
       });
@@ -163,10 +201,18 @@ export const handleJazzCashCallback = async (req, res) => {
   });
 
   if (verification.isPaid) {
+    const existingOrder = await Order.findOne({
+      orderNumber: verification.orderNumber,
+    });
+
+    if (existingOrder?.paymentStatus === "paid") {
+      return res.status(200).json({ success: true, alreadyConfirmed: true });
+    }
+
     const order = await Order.findOneAndUpdate(
       { orderNumber: verification.orderNumber, paymentStatus: { $ne: "paid" } },
       { $set: { paymentStatus: "paid" } },
-      { new: true },
+      { returnDocument: "after" },
     );
 
     if (order) {
@@ -196,16 +242,21 @@ export const handleJazzCashCallback = async (req, res) => {
 
       await commitInventoryDeduction(order.items, order.cartId);
 
-      await PaymentTransaction.create({
-        orderId: order._id,
-        orderNumber: order.orderNumber,
-        gateway: "jazzcash",
-        gatewayTransactionId: verification.transactionId,
-        amount: order.pricing.total,
-        currency: order.pricing.currency,
-        status: "success",
-        rawGatewayResponse: req.body,
-      });
+      await PaymentTransaction.findOneAndUpdate(
+        { gatewayTransactionId: verification.transactionId },
+        {
+          $setOnInsert: {
+            orderId: order._id,
+            orderNumber: order.orderNumber,
+            gateway: "jazzcash",
+            amount: order.pricing.total,
+            currency: order.pricing.currency,
+            status: "success",
+            rawGatewayResponse: req.body,
+          },
+        },
+        { upsert: true, returnDocument: "after" },
+      );
 
       logger.info({
         msg: "💳 JazzCash payment verified & settled",
@@ -249,10 +300,18 @@ export const handleEasypaisaCallback = async (req, res) => {
   });
 
   if (verification.isPaid) {
+    const existingOrder = await Order.findOne({
+      orderNumber: verification.orderNumber,
+    });
+
+    if (existingOrder?.paymentStatus === "paid") {
+      return res.status(200).json({ success: true, alreadyConfirmed: true });
+    }
+
     const order = await Order.findOneAndUpdate(
       { orderNumber: verification.orderNumber, paymentStatus: { $ne: "paid" } },
       { $set: { paymentStatus: "paid" } },
-      { new: true },
+      { returnDocument: "after" },
     );
 
     if (order) {
@@ -282,16 +341,21 @@ export const handleEasypaisaCallback = async (req, res) => {
 
       await commitInventoryDeduction(order.items, order.cartId);
 
-      await PaymentTransaction.create({
-        orderId: order._id,
-        orderNumber: order.orderNumber,
-        gateway: "easypaisa",
-        gatewayTransactionId: verification.transactionId,
-        amount: order.pricing.total,
-        currency: order.pricing.currency,
-        status: "success",
-        rawGatewayResponse: req.body,
-      });
+      await PaymentTransaction.findOneAndUpdate(
+        { gatewayTransactionId: verification.transactionId },
+        {
+          $setOnInsert: {
+            orderId: order._id,
+            orderNumber: order.orderNumber,
+            gateway: "easypaisa",
+            amount: order.pricing.total,
+            currency: order.pricing.currency,
+            status: "success",
+            rawGatewayResponse: req.body,
+          },
+        },
+        { upsert: true, returnDocument: "after" },
+      );
 
       logger.info({
         msg: "💳 Easypaisa payment verified & settled",

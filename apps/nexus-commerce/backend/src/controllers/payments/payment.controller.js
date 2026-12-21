@@ -1,3 +1,5 @@
+// apps/nexus-commerce/backend/src/controllers/payments/payment.controller.js
+
 import Stripe from "stripe";
 import { Order, PaymentTransaction } from "#models/index.js";
 import { asyncHandler } from "#utils/asyncHandler.js";
@@ -72,20 +74,25 @@ export const processRefund = asyncHandler(async (req, res) => {
   order.timeline.push({
     status: "Refund Processed",
     note: `Refund of ${order.pricing.currency === "PKR" ? "Rs " + amount : "$" + amount} processed. Reason: ${reason}`,
-    triggeredBy: req.user.name || "merchant_admin",
+    triggeredBy: req.user?.name || "merchant_admin",
   });
   await order.save();
 
-  await PaymentTransaction.create({
-    orderId: order._id,
-    orderNumber: order.orderNumber,
-    gateway: order.paymentMethod,
-    gatewayTransactionId: refundResult.refundId || `REF_${Date.now()}`,
-    amount,
-    currency: order.pricing.currency,
-    status: "refunded",
-    rawGatewayResponse: refundResult,
-  });
+  await PaymentTransaction.findOneAndUpdate(
+    { gatewayTransactionId: refundResult.refundId || `REF_${Date.now()}` },
+    {
+      $setOnInsert: {
+        orderId: order._id,
+        orderNumber: order.orderNumber,
+        gateway: order.paymentMethod,
+        amount,
+        currency: order.pricing.currency,
+        status: "refunded",
+        rawGatewayResponse: refundResult,
+      },
+    },
+    { upsert: true, returnDocument: "after" },
+  );
 
   return res.status(200).json({
     success: true,
@@ -158,7 +165,7 @@ export const confirmStripePayment = asyncHandler(async (req, res) => {
     });
   }
 
-  // 1. Verify PaymentIntent with Stripe API directly (or mock in development when using placeholders)
+  // 1. Verify PaymentIntent with Stripe API
   let paymentIntentStatus = "succeeded";
   let paymentIntentData = { id: paymentIntentId || `pi_mock_${Date.now()}` };
 
@@ -191,58 +198,71 @@ export const confirmStripePayment = asyncHandler(async (req, res) => {
     });
   }
 
-  // 2. Transition order fulfillment status and mark as paid
-  order.paymentStatus = "paid";
+  // 2. ATOMIC UPDATE: Persist paymentStatus: 'paid' directly to MongoDB
+  const updatedOrder = await Order.findOneAndUpdate(
+    { _id: order._id, paymentStatus: { $ne: "paid" } },
+    {
+      $set: { paymentStatus: "paid" },
+      $push: {
+        timeline: {
+          status: "CONFIRMED",
+          note: `Payment verified via Stripe (${paymentIntentData.id})`,
+          timestamp: new Date(),
+          triggeredBy: "stripe_direct_confirm",
+        },
+      },
+    },
+    { returnDocument: "after" },
+  );
 
-  if (order.fulfillmentStatus === "unfulfilled") {
+  const activeOrder = updatedOrder || order;
+
+  if (activeOrder.fulfillmentStatus === "unfulfilled") {
     await transitionOrderStatus({
-      orderId: order._id,
+      orderId: activeOrder._id,
       targetStatus: "confirmed",
       note: `Payment verified via Stripe (${paymentIntentData.id})`,
       triggeredBy: "stripe_direct_confirm",
     });
-  } else {
-    order.timeline.push({
-      status: "PAID",
-      note: `Payment authorized via Stripe (${paymentIntentData.id})`,
-      timestamp: new Date(),
-      triggeredBy: "stripe_direct_confirm",
-    });
-    await order.save();
-
-    broadcastOrderStatusUpdate(
-      order._id,
-      order.fulfillmentStatus,
-      order.timeline,
-      order.paymentStatus,
-    );
   }
 
-  // 3. Atomically commit physical warehouse inventory deduction
-  await commitInventoryDeduction(order.items);
+  broadcastOrderStatusUpdate(
+    activeOrder._id,
+    "confirmed",
+    activeOrder.timeline,
+    "paid",
+  );
 
-  // 4. Record transaction in database ledger
-  await PaymentTransaction.create({
-    orderId: order._id,
-    orderNumber: order.orderNumber,
-    gateway: "stripe",
-    gatewayTransactionId: paymentIntentData.id,
-    amount: order.pricing.total,
-    currency: order.pricing.currency,
-    status: "success",
-    rawGatewayResponse: paymentIntentData,
-  });
+  // 3. Atomically commit physical warehouse inventory deduction
+  await commitInventoryDeduction(activeOrder.items, activeOrder.cartId);
+
+  // 4. Record transaction in database ledger with IDEMPOTENT UPSERT
+  await PaymentTransaction.findOneAndUpdate(
+    { gatewayTransactionId: paymentIntentData.id },
+    {
+      $setOnInsert: {
+        orderId: activeOrder._id,
+        orderNumber: activeOrder.orderNumber,
+        gateway: "stripe",
+        amount: activeOrder.pricing.total,
+        currency: activeOrder.pricing.currency,
+        status: "success",
+        rawGatewayResponse: paymentIntentData,
+      },
+    },
+    { upsert: true, returnDocument: "after" },
+  );
 
   logger.info({
     msg: "💳 Stripe payment verified & warehouse stock committed atomically",
-    orderNumber: order.orderNumber,
+    orderNumber: activeOrder.orderNumber,
     paymentIntentId: paymentIntentData.id,
   });
 
   return res.status(200).json({
     success: true,
     message: "Stripe payment verified successfully.",
-    order,
+    order: activeOrder,
   });
 });
 
@@ -279,65 +299,78 @@ export const authorizeWalletPayment = asyncHandler(async (req, res) => {
   const txnPrefix = cleanGateway === "jazzcash" ? "JC_TXN" : "EP_TXN";
   const gatewayTxnId = `${txnPrefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
-  order.paymentStatus = "paid";
-  order.paymentMethod = cleanGateway;
+  // ATOMIC UPDATE: Persist paymentStatus: 'paid' directly to MongoDB
+  const updatedOrder = await Order.findOneAndUpdate(
+    { _id: order._id, paymentStatus: { $ne: "paid" } },
+    {
+      $set: { paymentStatus: "paid", paymentMethod: cleanGateway },
+      $push: {
+        timeline: {
+          status: "CONFIRMED",
+          note: `Payment authorized via ${cleanGateway.toUpperCase()} Mobile Wallet (${mobileNumber || order.customerPhone})`,
+          timestamp: new Date(),
+          triggeredBy: `${cleanGateway}_wallet_approval`,
+        },
+      },
+    },
+    { returnDocument: "after" },
+  );
 
-  if (order.fulfillmentStatus === "unfulfilled") {
+  const activeOrder = updatedOrder || order;
+
+  if (activeOrder.fulfillmentStatus === "unfulfilled") {
     await transitionOrderStatus({
-      orderId: order._id,
+      orderId: activeOrder._id,
       targetStatus: "confirmed",
-      note: `Payment authorized via ${cleanGateway.toUpperCase()} Mobile Wallet (${mobileNumber || order.customerPhone})`,
+      note: `Payment authorized via ${cleanGateway.toUpperCase()} Mobile Wallet (${mobileNumber || activeOrder.customerPhone})`,
       triggeredBy: `${cleanGateway}_wallet_approval`,
     });
-  } else {
-    order.timeline.push({
-      status: "PAID",
-      note: `Payment of ${order.pricing.currency === "PKR" ? "Rs " : "$"}${order.pricing.total} approved via ${cleanGateway.toUpperCase()}`,
-      timestamp: new Date(),
-      triggeredBy: `${cleanGateway}_wallet_approval`,
-    });
-    await order.save();
-
-    broadcastOrderStatusUpdate(
-      order._id,
-      order.fulfillmentStatus,
-      order.timeline,
-      order.paymentStatus,
-    );
   }
 
-  // Atomically commit warehouse inventory
-  await commitInventoryDeduction(order.items);
+  broadcastOrderStatusUpdate(
+    activeOrder._id,
+    "confirmed",
+    activeOrder.timeline,
+    "paid",
+  );
 
-  // Record transaction in ledger
-  await PaymentTransaction.create({
-    orderId: order._id,
-    orderNumber: order.orderNumber,
-    gateway: cleanGateway,
-    gatewayTransactionId: gatewayTxnId,
-    amount: order.pricing.total,
-    currency: order.pricing.currency,
-    status: "success",
-    rawGatewayResponse: {
-      type: "mobile_wallet_direct_debit",
-      authorizedPhone: mobileNumber || order.customerPhone,
-      simulatedMPIN: mpin ? "****" : "N/A",
-      gatewayTxnId,
-      settledAt: new Date().toISOString(),
+  // Atomically commit warehouse inventory
+  await commitInventoryDeduction(activeOrder.items, activeOrder.cartId);
+
+  // Record transaction in ledger with IDEMPOTENT UPSERT
+  await PaymentTransaction.findOneAndUpdate(
+    { gatewayTransactionId: gatewayTxnId },
+    {
+      $setOnInsert: {
+        orderId: activeOrder._id,
+        orderNumber: activeOrder.orderNumber,
+        gateway: cleanGateway,
+        amount: activeOrder.pricing.total,
+        currency: activeOrder.pricing.currency,
+        status: "success",
+        rawGatewayResponse: {
+          type: "mobile_wallet_direct_debit",
+          authorizedPhone: mobileNumber || activeOrder.customerPhone,
+          simulatedMPIN: mpin ? "****" : "N/A",
+          gatewayTxnId,
+          settledAt: new Date().toISOString(),
+        },
+      },
     },
-  });
+    { upsert: true, returnDocument: "after" },
+  );
 
   logger.info({
     msg: `📱 ${cleanGateway.toUpperCase()} mobile wallet payment authorized & confirmed`,
-    orderNumber: order.orderNumber,
+    orderNumber: activeOrder.orderNumber,
     transactionId: gatewayTxnId,
-    amount: order.pricing.total,
+    amount: activeOrder.pricing.total,
   });
 
   return res.status(200).json({
     success: true,
     message: `${cleanGateway === "jazzcash" ? "JazzCash" : "Easypaisa"} payment approved successfully!`,
-    order,
+    order: activeOrder,
     transactionId: gatewayTxnId,
   });
 });

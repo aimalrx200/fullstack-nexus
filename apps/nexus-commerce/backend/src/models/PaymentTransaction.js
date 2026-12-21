@@ -1,3 +1,5 @@
+// apps/nexus-commerce/backend/src/models/PaymentTransaction.js
+
 import mongoose from "mongoose";
 
 const paymentTransactionSchema = new mongoose.Schema(
@@ -55,5 +57,11 @@ const paymentTransactionSchema = new mongoose.Schema(
 paymentTransactionSchema.index({ gateway: 1, status: 1, createdAt: -1 });
 paymentTransactionSchema.index({ orderNumber: 1, createdAt: -1 });
 paymentTransactionSchema.index({ createdAt: -1 });
+
+// Enforces strict uniqueness so no gateway transaction is duplicated
+paymentTransactionSchema.index(
+  { gatewayTransactionId: 1, status: 1 },
+  { unique: true, sparse: true },
+);
 
 export default mongoose.model("PaymentTransaction", paymentTransactionSchema);

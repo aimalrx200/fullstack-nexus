@@ -58,6 +58,7 @@ export const acquireInventoryHold = async ({
   const holdKey = `holds:${variantId}`;
   let lockAcquired = false;
 
+  // 1. Redis High-Speed Atomic Evaluation
   if (isRedisAlive()) {
     try {
       await cacheStore.setex(
@@ -77,6 +78,12 @@ export const acquireInventoryHold = async ({
 
       if (result === 1) {
         lockAcquired = true;
+      } else if (result === 0) {
+        // Fast-path rejection: Redis authoritatively confirmed insufficient stock
+        return {
+          success: false,
+          message: `Insufficient inventory remaining for ${variant.title || "selected item"}.`,
+        };
       }
     } catch (redisErr) {
       logger.warn({
@@ -86,7 +93,7 @@ export const acquireInventoryHold = async ({
     }
   }
 
-  // MongoDB Concurrency Fallback (if Redis is offline or stock not cached)
+  // 2. MongoDB Concurrency Fallback (if Redis is offline or had a cache miss)
   if (!lockAcquired) {
     const activeHolds = await InventoryHold.aggregate([
       { $match: { variantId: variant._id } },
@@ -102,12 +109,15 @@ export const acquireInventoryHold = async ({
     }
   }
 
-  // Persist TTL hold record
+  // 3. Persist TTL Hold Record in MongoDB
+  const validCartId =
+    cartId && mongoose.Types.ObjectId.isValid(cartId) ? cartId : null;
+
   const holdDoc = await InventoryHold.create({
     variantId: variant._id,
-    sessionId,
-    cartId,
-    quantity,
+    sessionId: String(sessionId),
+    ...(validCartId && { cartId: validCartId }),
+    quantity: Number(quantity),
   });
 
   return {
@@ -119,8 +129,10 @@ export const acquireInventoryHold = async ({
 
 export const releaseInventoryHold = async (sessionId, cartId) => {
   const conditions = [];
-  if (sessionId) conditions.push({ sessionId });
-  if (cartId) conditions.push({ cartId });
+  if (sessionId) conditions.push({ sessionId: String(sessionId) });
+  if (cartId && mongoose.Types.ObjectId.isValid(cartId)) {
+    conditions.push({ cartId });
+  }
 
   if (conditions.length === 0) return;
 
@@ -166,11 +178,11 @@ export const commitInventoryDeduction = async (cartItems, cartId = null) => {
         const quantity = Number(item.quantity);
         variantIds.push(variantId);
 
-        // Atomic OCC condition: stock must be >= required quantity
+        // Atomic OCC condition: physical stock must be >= required quantity
         const updated = await Variant.findOneAndUpdate(
           { _id: variantId, stock: { $gte: quantity } },
           { $inc: { stock: -quantity } },
-          { new: true, session },
+          { returnDocument: "after", session },
         );
 
         if (!updated) {

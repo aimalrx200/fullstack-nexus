@@ -1,3 +1,5 @@
+// apps/nexus-commerce/frontend/src/redux/middleware/listenerMiddleware.js
+
 import { createListenerMiddleware } from "@reduxjs/toolkit";
 import { setTheme, toggleTheme, applyThemeToDOM } from "../slices/themeSlice";
 import { setCurrency, toggleCurrency } from "../slices/currencySlice";
@@ -8,6 +10,7 @@ import { STORAGE_KEYS, THEMES } from "../../config/constants";
 import { playOrderChime, playMessageAlert } from "../../services/soundEffects";
 import { AuthManager } from "../../lib/auth/AuthManager";
 import { clearCartState } from "../slices/cartSlice";
+import { reconnectSocket } from "../../services/socketClient";
 
 export const listenerMiddleware = createListenerMiddleware();
 
@@ -65,7 +68,7 @@ listenerMiddleware.startListening({
   },
 });
 
-// 4. Multi-Tab Session Synchronization (Deduplicated to prevent infinite loop loops)
+// 4. Multi-Tab Session Synchronization & Socket Re-Authentication
 listenerMiddleware.startListening({
   actionCreator: setCredentials,
   effect: (action, listenerApi) => {
@@ -79,6 +82,8 @@ listenerMiddleware.startListening({
         prevUser.isEmailVerified !== currentUser.isEmailVerified)
     ) {
       AuthManager.notifyLoginSuccess(currentUser);
+      // Re-handshake WebSocket with new login cookies
+      reconnectSocket();
     }
   },
 });
@@ -90,6 +95,8 @@ listenerMiddleware.startListening({
     const prevAuth = listenerApi.getOriginalState().auth.isAuthenticated;
     if (prevAuth) {
       AuthManager.notifySessionTerminated();
+      // Reset socket to clean guest state
+      reconnectSocket();
     }
   },
 });

@@ -20,13 +20,25 @@ export const calculateCartTotals = (cart) => {
   let subtotalUSD = currency(0);
   let subtotalPKR = currency(0);
 
-  cart.items.forEach((item) => {
-    subtotalUSD = subtotalUSD.add(
-      currency(item.priceAtAdditionUSD).multiply(item.quantity),
-    );
-    subtotalPKR = subtotalPKR.add(
-      currency(item.priceAtAdditionPKR).multiply(item.quantity),
-    );
+  // Filter out any invalid/unpopulated items to avoid ghost calculations
+  const validItems = cart.items.filter(
+    (item) => item.variantId && item.productId,
+  );
+
+  validItems.forEach((item) => {
+    const priceUSD =
+      item.priceAtAdditionUSD ??
+      item.variantId?.priceOverrideUSD ??
+      item.productId?.basePriceUSD ??
+      0;
+    const pricePKR =
+      item.priceAtAdditionPKR ??
+      item.variantId?.priceOverridePKR ??
+      item.productId?.basePricePKR ??
+      0;
+
+    subtotalUSD = subtotalUSD.add(currency(priceUSD).multiply(item.quantity));
+    subtotalPKR = subtotalPKR.add(currency(pricePKR).multiply(item.quantity));
   });
 
   let discountUSD = currency(0);
@@ -72,16 +84,15 @@ export const calculateCartTotals = (cart) => {
     discountPKR: discountPKR.value,
     totalUSD,
     totalPKR,
-    itemCount: cart.items.reduce((acc, item) => acc + item.quantity, 0),
+    itemCount: validItems.reduce((acc, item) => acc + item.quantity, 0),
   };
 };
 
 /**
  * Deterministically resolves the active cart query.
- * Authenticated users must query ONLY by userId to prevent random guest cart collisions.
  */
 const resolveCartQuery = (req) => {
-  const userId = req.user?.id;
+  const userId = req.user?._id || req.user?.id;
   const guestSessionId =
     req.headers["x-guest-session-id"] || req.body?.guestSessionId;
 
@@ -100,12 +111,29 @@ const resolveCartQuery = (req) => {
   };
 };
 
+/**
+ * Strips out orphaned items where the variant or product was deleted from DB.
+ */
+const sanitizeCartItems = async (cart) => {
+  if (!cart || !cart.items) return cart;
+  const prevLength = cart.items.length;
+  cart.items = cart.items.filter((item) => item.variantId && item.productId);
+  if (cart.items.length !== prevLength) {
+    await cart.save();
+  }
+  return cart;
+};
+
 export const getCart = asyncHandler(async (req, res) => {
   const { query, guestSessionId, isGuest } = resolveCartQuery(req);
 
-  const cart = await Cart.findOne(query)
+  let cart = await Cart.findOne(query)
     .populate("items.productId")
     .populate("items.variantId");
+
+  if (cart) {
+    cart = await sanitizeCartItems(cart);
+  }
 
   if (isGuest && guestSessionId) {
     res.setHeader("x-guest-session-id", guestSessionId);
@@ -133,6 +161,7 @@ export const addToCart = asyncHandler(async (req, res) => {
   const { variantId, quantity = 1 } = req.body;
   const numQuantity = Math.max(1, Number(quantity) || 1);
   const { query, isGuest, guestSessionId } = resolveCartQuery(req);
+  const userId = req.user?._id || req.user?.id;
 
   const cleanVariantId =
     typeof variantId === "object" ? variantId._id || variantId.id : variantId;
@@ -149,7 +178,7 @@ export const addToCart = asyncHandler(async (req, res) => {
 
   if (!cart) {
     cart = new Cart({
-      ...(req.user?.id ? { userId: req.user.id } : { guestSessionId }),
+      ...(userId ? { userId } : { guestSessionId }),
       items: [],
     });
   }
@@ -173,14 +202,15 @@ export const addToCart = asyncHandler(async (req, res) => {
       variantId: variant._id,
       quantity: numQuantity,
       priceAtAdditionUSD:
-        variant.priceOverrideUSD || variant.productId.basePriceUSD,
+        variant.priceOverrideUSD ?? variant.productId.basePriceUSD ?? 0,
       priceAtAdditionPKR:
-        variant.priceOverridePKR || variant.productId.basePricePKR,
+        variant.priceOverridePKR ?? variant.productId.basePricePKR ?? 0,
     });
   }
 
   await cart.save();
   const populated = await cart.populate("items.productId items.variantId");
+  await sanitizeCartItems(populated);
   const totals = calculateCartTotals(populated);
 
   if (isGuest && guestSessionId) {
@@ -231,6 +261,7 @@ export const updateCartItemQuantity = asyncHandler(async (req, res) => {
 
   await cart.save();
   const populated = await cart.populate("items.productId items.variantId");
+  await sanitizeCartItems(populated);
   const totals = calculateCartTotals(populated);
 
   return res.status(200).json({ success: true, cart: populated, totals });
@@ -238,32 +269,53 @@ export const updateCartItemQuantity = asyncHandler(async (req, res) => {
 
 export const removeFromCart = asyncHandler(async (req, res) => {
   const { variantId } = req.params;
-  const { query } = resolveCartQuery(req);
+  const { query, isGuest, guestSessionId } = resolveCartQuery(req);
 
-  const cleanVariantId =
+  const cleanId =
     typeof variantId === "object" ? variantId._id || variantId.id : variantId;
 
   const cart = await Cart.findOne(query);
 
-  if (cart) {
-    cart.items = cart.items.filter(
-      (item) => item.variantId?.toString() !== cleanVariantId.toString(),
-    );
+  if (!cart) {
+    return res.status(404).json({
+      success: false,
+      message: "Cart not found.",
+    });
+  }
+
+  // Check both variantId and subdocument _id to prevent ID mismatches
+  const initialItemCount = cart.items.length;
+  cart.items = cart.items.filter(
+    (item) =>
+      item.variantId?.toString() !== cleanId.toString() &&
+      item._id?.toString() !== cleanId.toString(),
+  );
+
+  // Only save if an item was actually removed
+  if (cart.items.length !== initialItemCount) {
     await cart.save();
   }
 
-  const populated = await cart?.populate("items.productId items.variantId");
+  const populated = await cart.populate("items.productId items.variantId");
+  await sanitizeCartItems(populated);
   const totals = calculateCartTotals(populated);
 
-  return res
-    .status(200)
-    .json({ success: true, cart: populated || { items: [] }, totals });
+  if (isGuest && guestSessionId) {
+    res.setHeader("x-guest-session-id", guestSessionId);
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Item removed from cart.",
+    cart: populated,
+    totals,
+  });
 });
 
 export const applyCoupon = asyncHandler(async (req, res) => {
   const { code } = req.body;
   const { query } = resolveCartQuery(req);
-  const userId = req.user?.id;
+  const userId = req.user?._id || req.user?.id;
 
   const cleanCode = code?.toUpperCase().trim();
   const coupon = await Coupon.findOne({ code: cleanCode, isActive: true });
@@ -346,6 +398,7 @@ export const applyCoupon = asyncHandler(async (req, res) => {
   await cart.save();
 
   const populated = await cart.populate("items.productId items.variantId");
+  await sanitizeCartItems(populated);
   const totals = calculateCartTotals(populated);
 
   return res.status(200).json({
@@ -357,7 +410,7 @@ export const applyCoupon = asyncHandler(async (req, res) => {
 });
 
 export const mergeGuestCart = asyncHandler(async (req, res) => {
-  const userId = req.user.id;
+  const userId = req.user?._id || req.user?.id;
   const { guestSessionId } = req.body;
 
   let userCart = await Cart.findOne({ userId });
@@ -369,6 +422,7 @@ export const mergeGuestCart = asyncHandler(async (req, res) => {
     const guestCart = await Cart.findOne({ guestSessionId });
     if (guestCart && guestCart.items.length > 0) {
       for (const guestItem of guestCart.items) {
+        if (!guestItem.variantId) continue;
         const guestVariantId = guestItem.variantId.toString();
         const existingIndex = userCart.items.findIndex(
           (item) => item.variantId?.toString() === guestVariantId,
@@ -392,6 +446,7 @@ export const mergeGuestCart = asyncHandler(async (req, res) => {
   }
 
   const populated = await userCart.populate("items.productId items.variantId");
+  await sanitizeCartItems(populated);
   const totals = calculateCartTotals(populated);
 
   return res.status(200).json({ success: true, cart: populated, totals });

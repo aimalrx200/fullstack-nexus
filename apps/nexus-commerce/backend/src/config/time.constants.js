@@ -22,6 +22,7 @@ export const REFRESH_TOKEN_JWT_EXPIRY = IS_DEV
 
 // 3. E-Commerce Concurrency & Flash-Sale Stock Holds
 export const INVENTORY_HOLD_TTL_SECONDS = env.INVENTORY_HOLD_TTL_SECONDS; // 600s = 10 mins
+export const GUEST_CART_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 export const IDEMPOTENCY_TTL_SECONDS = 120; // 2 minutes
 export const TOKEN_ROTATION_GRACE_WINDOW_MS = 2000; // 2-second concurrency buffer
 export const WEBAUTHN_CHALLENGE_TTL_SECONDS = 300; // 5 minutes

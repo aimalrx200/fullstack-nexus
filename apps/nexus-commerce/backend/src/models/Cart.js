@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { GUEST_CART_TTL_SECONDS } from "#config/time.constants.js";
 
 const cartItemSchema = new mongoose.Schema({
   productId: {
@@ -52,4 +53,28 @@ const cartSchema = new mongoose.Schema(
   },
 );
 
-export default mongoose.model("Cart", cartSchema);
+// Native MongoDB Partial TTL index:
+// Automatically purges abandoned/empty GUEST carts after 7 days of inactivity,
+// while preserving authenticated users' saved carts.
+cartSchema.index(
+  { updatedAt: 1 },
+  {
+    expireAfterSeconds: GUEST_CART_TTL_SECONDS,
+    partialFilterExpression: { guestSessionId: { $exists: true } },
+  },
+);
+
+// 1. Declare the model first
+const Cart = mongoose.model("Cart", cartSchema);
+
+// 2. Now Cart exists, so you can safely attach the event listener
+Cart.on("index", (err) => {
+  if (err) {
+    console.error("❌ Cart TTL Index creation failed:", err.message);
+  } else {
+    console.log("✅ Cart TTL Index created successfully!");
+  }
+});
+
+// 3. Export the model
+export default Cart;

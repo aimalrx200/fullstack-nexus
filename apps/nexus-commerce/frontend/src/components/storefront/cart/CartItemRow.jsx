@@ -7,6 +7,7 @@ export function CartItemRow({ item, onUpdateQuantity, onRemove }) {
 
   const variant = item?.variantId;
   const product = item?.productId;
+  const targetId = variant?._id || item?.variantId;
 
   const itemImage =
     variant?.image ||
@@ -16,82 +17,96 @@ export function CartItemRow({ item, onUpdateQuantity, onRemove }) {
   const unitPriceUSD =
     item.priceAtAdditionUSD ||
     variant?.priceOverrideUSD ||
-    product?.basePriceUSD;
+    product?.basePriceUSD ||
+    0;
   const unitPricePKR =
     item.priceAtAdditionPKR ||
     variant?.priceOverridePKR ||
-    product?.basePricePKR;
+    product?.basePricePKR ||
+    0;
 
-  const maxStock = variant?.stock || 99;
+  const maxStock = variant?.stock ?? 99;
+
+  const handleDecrease = () => {
+    if (item.quantity <= 1) {
+      onRemove(targetId);
+    } else {
+      onUpdateQuantity(targetId, item.quantity - 1);
+    }
+  };
+
+  const handleIncrease = () => {
+    if (item.quantity < maxStock) {
+      onUpdateQuantity(targetId, item.quantity + 1);
+    }
+  };
 
   return (
-    <div className="py-4 flex items-center gap-3.5 border-b border-border-subtle last:border-b-0 animate-in fade-in">
+    <div className="py-3.5 flex items-center gap-3 border-b border-border-subtle last:border-b-0 animate-in fade-in">
       {/* Thumbnail */}
-      <div className="w-16 h-16 rounded-xl bg-surface-elevated/60 p-1.5 shrink-0 border border-border-subtle flex items-center justify-center overflow-hidden">
+      <div className="w-16 h-16 rounded-xl bg-surface-elevated p-1.5 shrink-0 border border-border-main flex items-center justify-center overflow-hidden">
         <img
           src={itemImage}
           alt={product?.title || "Product item"}
-          className="w-full h-full object-contain drop-shadow-xs"
+          className="w-full h-full object-contain"
+          loading="lazy"
         />
       </div>
 
-      {/* Info */}
-      <div className="flex-1 min-w-0 space-y-1">
-        <h4 className="text-xs font-semibold text-text-main truncate">
+      {/* Info: Crisp High Contrast Typography */}
+      <div className="flex-1 min-w-0 pr-1">
+        <h4 className="text-xs sm:text-sm font-bold text-text-main truncate leading-snug">
           {product?.title || "Product"}
         </h4>
-        <p className="text-[11px] font-mono text-text-muted truncate">
-          {variant?.title || variant?.sku || "Default Variant"}
+        <p className="text-[11px] font-mono text-text-muted truncate mt-0.5">
+          {variant?.title || variant?.sku || "Standard"}
         </p>
-        <p className="text-xs font-mono font-bold text-text-main">
+        <p className="text-xs sm:text-sm font-mono font-bold text-brand-primary mt-1">
           {formatPrice(unitPriceUSD, unitPricePKR)}
         </p>
       </div>
 
-      {/* Quantity Stepper & Remove */}
-      <div className="flex flex-col items-end gap-2 shrink-0">
-        <button
-          onClick={() => onRemove(variant?._id || item.variantId)}
-          className="min-h-8 min-w-8 rounded-lg text-text-faint hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition-colors cursor-pointer"
-          aria-label="Remove item"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
-
-        <div className="flex items-center rounded-lg bg-surface-elevated border border-border-main p-0.5">
+      {/* Stepper & Trash: Mobile Friendly Touch Targets (>= 40px) */}
+      <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center rounded-xl bg-surface-elevated border border-border-main p-0.5 shadow-xs">
           <button
             type="button"
-            onClick={() =>
-              onUpdateQuantity(
-                variant?._id || item.variantId,
-                item.quantity - 1,
-              )
+            onClick={handleDecrease}
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-text-main hover:bg-surface-card active:scale-90 transition-all cursor-pointer touch-manipulation"
+            aria-label={
+              item.quantity === 1 ? "Remove item" : "Decrease quantity"
             }
-            className="min-h-8 min-w-8 rounded-md flex items-center justify-center text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors cursor-pointer"
-            aria-label="Decrease quantity"
           >
-            <Minus className="w-3 h-3" />
+            {item.quantity === 1 ? (
+              <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+            ) : (
+              <Minus className="w-3.5 h-3.5" />
+            )}
           </button>
 
-          <span className="w-7 text-center font-mono font-semibold text-xs text-text-main select-none">
+          <span className="w-8 text-center font-mono font-bold text-xs sm:text-sm text-text-main select-none">
             {item.quantity}
           </span>
 
           <button
             type="button"
             disabled={item.quantity >= maxStock}
-            onClick={() =>
-              onUpdateQuantity(
-                variant?._id || item.variantId,
-                item.quantity + 1,
-              )
-            }
-            className="min-h-8 min-w-8 rounded-md flex items-center justify-center text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors cursor-pointer disabled:opacity-40"
+            onClick={handleIncrease}
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-text-main hover:bg-surface-card active:scale-90 transition-all cursor-pointer disabled:opacity-30 disabled:pointer-events-none touch-manipulation"
             aria-label="Increase quantity"
           >
-            <Plus className="w-3 h-3" />
+            <Plus className="w-3.5 h-3.5" />
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => onRemove(targetId)}
+          className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl text-text-muted hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 flex items-center justify-center transition-all cursor-pointer active:scale-90 touch-manipulation"
+          aria-label="Remove item completely"
+        >
+          <Trash2 className="w-4 h-4" />
+        </button>
       </div>
     </div>
   );

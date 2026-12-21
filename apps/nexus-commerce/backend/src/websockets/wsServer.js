@@ -1,3 +1,5 @@
+// apps/nexus-commerce/backend/src/websockets/wsServer.js
+
 import { Server } from "socket.io";
 import { createAdapter } from "@socket.io/redis-adapter";
 import cookieParser from "cookie-parser";
@@ -87,13 +89,21 @@ export const initWebSocketServer = (httpServer) => {
 
     const dummyReq = { headers: { cookie: rawCookies } };
     parseSignedCookie(dummyReq, {}, () => {
+      // Robust Token Extraction (matches camelCase and snake_case, signed or unsigned)
       const token =
-        dummyReq.signedCookies?.access_token || dummyReq.cookies?.access_token;
+        dummyReq.signedCookies?.accessToken ||
+        dummyReq.cookies?.accessToken ||
+        dummyReq.signedCookies?.access_token ||
+        dummyReq.cookies?.access_token ||
+        socket.handshake.auth?.token;
+
       if (token) {
         try {
-          const decoded = jwt.verify(token, env.JWT_SECRET);
+          const secret = env.JWT_ACCESS_SECRET || env.JWT_SECRET;
+          const decoded = jwt.verify(token, secret);
+
           socket.user = {
-            id: decoded.id,
+            id: decoded.id || decoded._id,
             email: decoded.email,
             name: decoded.name,
             role: decoded.role,

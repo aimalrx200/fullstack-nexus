@@ -1,4 +1,4 @@
-// src/hooks/useCart.js
+// apps/nexus-commerce/frontend/src/hooks/useCart.js
 
 import { useEffect, useCallback, useMemo } from "react";
 import { useSelector, useDispatch } from "react-redux";
@@ -37,6 +37,10 @@ const EMPTY_CART_RESPONSE = {
   },
 };
 
+// Module-level singleton: Guarantees only ONE merge request is ever in-flight
+// across all simultaneously mounted components (Navbar, Drawer, 8+ ProductCards)
+let activeMergePromise = null;
+
 export function useCart() {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
@@ -50,13 +54,15 @@ export function useCart() {
   const isCartDrawerOpen = useSelector(selectIsCartDrawerOpen);
   const displayTotal = useSelector(selectActiveCartDisplayTotal);
 
-  // Memoize query key so reference is stable across renders
   const cartQueryKey = useMemo(
-    () => [...queryKeys.cart.current(), isAuthenticated ? user?._id : "guest"],
-    [isAuthenticated, user?._id],
+    () => [
+      ...queryKeys.cart.current(),
+      isAuthenticated ? user?._id || user?.id : "guest",
+    ],
+    [isAuthenticated, user?._id, user?.id],
   );
 
-  // Sync Cart with Backend only when auth initialization is complete
+  // Sync Cart with Backend
   const {
     isLoading: isCartLoading,
     isFetching: isCartFetching,
@@ -68,12 +74,38 @@ export function useCart() {
     staleTime: 1000 * 60 * 2,
   });
 
-  // Keep Redux in sync with React Query safely
+  // Keep Redux in sync with React Query
   useEffect(() => {
     if (cartQueryData) {
       dispatch(setCartState(cartQueryData));
     }
   }, [cartQueryData, dispatch]);
+
+  // AUTO-MERGE GUEST CART ON LOGIN (Deduplicated Singleton)
+  useEffect(() => {
+    if (!isAuthenticated || !isInitialized) return;
+
+    const guestSessionId = localStorage.getItem("nexus_guest_session_id");
+    if (!guestSessionId) return;
+
+    if (!activeMergePromise) {
+      activeMergePromise = cartApi
+        .mergeGuestCart(guestSessionId)
+        .then((data) => {
+          localStorage.removeItem("nexus_guest_session_id");
+          dispatch(setCartState(data));
+          queryClient.setQueryData(cartQueryKey, data);
+          queryClient.invalidateQueries({ queryKey: queryKeys.cart.current() });
+          return data;
+        })
+        .catch((err) => {
+          console.error("Cart auto-merge error:", err);
+        })
+        .finally(() => {
+          activeMergePromise = null;
+        });
+    }
+  }, [isAuthenticated, isInitialized, cartQueryKey, dispatch, queryClient]);
 
   const addToCartMutation = useMutation({
     mutationFn: cartApi.addToCart,
@@ -81,9 +113,12 @@ export function useCart() {
       dispatch(setCartState(data));
       queryClient.setQueryData(cartQueryKey, data);
       toast.success("Added to shopping bag", {
-        description: "Items locked for 10 minutes at checkout.",
+        description: "Items reserved during checkout.",
       });
       dispatch(openCartDrawer());
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.message || "Failed to add item to bag");
     },
   });
 
@@ -92,6 +127,9 @@ export function useCart() {
     onSuccess: (data) => {
       dispatch(setCartState(data));
       queryClient.setQueryData(cartQueryKey, data);
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.message || "Failed to update quantity");
     },
   });
 
@@ -102,6 +140,9 @@ export function useCart() {
       queryClient.setQueryData(cartQueryKey, data);
       toast.info("Item removed from bag");
     },
+    onError: (err) => {
+      toast.error(err?.response?.data?.message || "Failed to remove item");
+    },
   });
 
   const applyCouponMutation = useMutation({
@@ -111,12 +152,11 @@ export function useCart() {
       queryClient.setQueryData(cartQueryKey, data);
       toast.success(data.message || "Coupon applied successfully!");
     },
+    onError: (err) => {
+      toast.error(err?.response?.data?.message || "Invalid coupon code");
+    },
   });
 
-  /**
-   * Resets both Redux and TanStack Query caches synchronously.
-   * Prevents resurrecting purchased items upon storefront navigation.
-   */
   const clearCart = useCallback(() => {
     dispatch(clearCartState());
     queryClient.setQueryData(cartQueryKey, EMPTY_CART_RESPONSE);

@@ -119,3 +119,22 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
       .json({ success: false, message: "Session expired or invalid." });
   }
 });
+
+export const optionalAuth = (req, _res, next) => {
+  const token =
+    req.cookies?.accessToken ||
+    req.headers.authorization?.replace(/^Bearer\s+/, "");
+
+  if (!token) {
+    req.user = null;
+    return next();
+  }
+
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET);
+    req.user = decoded;
+  } catch {
+    req.user = null;
+  }
+  next();
+};
