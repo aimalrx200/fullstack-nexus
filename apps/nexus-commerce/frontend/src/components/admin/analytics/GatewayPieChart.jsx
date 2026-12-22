@@ -46,6 +46,8 @@ export function GatewayPieChart({ distribution = [] }) {
               outerRadius={85}
               paddingAngle={4}
               dataKey="value"
+              stroke="var(--color-surface-card)"
+              strokeWidth={2}
             >
               {chartData.map((_, index) => (
                 <Cell
@@ -56,12 +58,16 @@ export function GatewayPieChart({ distribution = [] }) {
             </Pie>
             <Tooltip
               contentStyle={{
-                backgroundColor: "#0d111a",
-                borderColor: "rgba(255,255,255,0.12)",
+                backgroundColor: "var(--color-surface-card)",
+                borderColor: "var(--color-border-main)",
+                color: "var(--color-text-main)",
                 borderRadius: "0.75rem",
                 fontSize: "12px",
                 fontFamily: "monospace",
+                boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.15)",
               }}
+              itemStyle={{ color: "var(--color-text-main)" }}
+              labelStyle={{ color: "var(--color-text-muted)" }}
             />
             <Legend
               verticalAlign="bottom"

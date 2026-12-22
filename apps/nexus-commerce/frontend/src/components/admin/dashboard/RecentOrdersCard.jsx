@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router";
 import { format } from "date-fns";
 import { ShoppingCart, ArrowRight } from "lucide-react";
 import { useCurrency } from "../../../hooks/useCurrency";
@@ -24,13 +25,17 @@ export function RecentOrdersCard({ orders = [] }) {
           </div>
         </div>
 
-        <a
-          href="/admin/orders"
+        <Link
+          to="/admin/orders"
+          onMouseEnter={() =>
+            import("../../../pages/admin/OrderFulfillmentPage")
+          }
+          onFocus={() => import("../../../pages/admin/OrderFulfillmentPage")}
           className="text-xs font-semibold text-brand-primary hover:underline flex items-center gap-1"
         >
           <span>All Orders</span>
           <ArrowRight className="w-3.5 h-3.5" />
-        </a>
+        </Link>
       </div>
 
       <div className="space-y-2 max-h-80 overflow-y-auto custom-scrollbar divide-y divide-border-subtle">

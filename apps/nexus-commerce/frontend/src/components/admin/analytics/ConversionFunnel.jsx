@@ -40,26 +40,33 @@ export function ConversionFunnel() {
           <BarChart data={data} layout="vertical">
             <XAxis
               type="number"
-              stroke="#64748b"
+              stroke="var(--color-text-muted)"
+              tick={{ fill: "var(--color-text-muted)" }}
               fontSize={11}
               fontFamily="monospace"
             />
             <YAxis
               dataKey="stage"
               type="category"
-              stroke="#64748b"
+              stroke="var(--color-text-muted)"
+              tick={{ fill: "var(--color-text-muted)" }}
               fontSize={11}
-              width={100}
+              width={110}
               tickLine={false}
             />
             <Tooltip
+              cursor={{ fill: "var(--color-surface-hover)", opacity: 0.4 }}
               contentStyle={{
-                backgroundColor: "#0d111a",
-                borderColor: "rgba(255,255,255,0.12)",
+                backgroundColor: "var(--color-surface-card)",
+                borderColor: "var(--color-border-main)",
+                color: "var(--color-text-main)",
                 borderRadius: "0.75rem",
                 fontSize: "12px",
                 fontFamily: "monospace",
+                boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.15)",
               }}
+              itemStyle={{ color: "var(--color-text-main)" }}
+              labelStyle={{ color: "var(--color-text-muted)" }}
             />
             <Bar dataKey="count" radius={[0, 8, 8, 0]}>
               {data.map((_, index) => (

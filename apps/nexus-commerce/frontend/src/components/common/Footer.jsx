@@ -1,5 +1,6 @@
 // apps/nexus-commerce/frontend/src/components/common/Footer.jsx
 
+import { Link } from "react-router";
 import { ShieldCheck } from "lucide-react";
 
 export function Footer() {
@@ -31,28 +32,28 @@ export function Footer() {
             </h4>
             <ul className="space-y-2 text-xs text-text-muted">
               <li>
-                <a
-                  href="/catalog"
+                <Link
+                  to="/catalog"
                   className="hover:text-text-main transition-colors"
                 >
                   All Products
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="/catalog?sort=price-low"
+                <Link
+                  to="/catalog?sort=price-low"
                   className="hover:text-text-main transition-colors"
                 >
                   Featured &amp; Deals
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="/account"
+                <Link
+                  to="/account"
                   className="hover:text-text-main transition-colors"
                 >
                   Track Your Order
-                </a>
+                </Link>
               </li>
             </ul>
           </div>
@@ -64,28 +65,28 @@ export function Footer() {
             </h4>
             <ul className="space-y-2 text-xs text-text-muted">
               <li>
-                <a
-                  href="/account"
+                <Link
+                  to="/account"
                   className="hover:text-text-main transition-colors"
                 >
                   Help Center &amp; Support
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="/account"
+                <Link
+                  to="/account"
                   className="hover:text-text-main transition-colors"
                 >
                   Shipping &amp; Delivery
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="/account"
+                <Link
+                  to="/account"
                   className="hover:text-text-main transition-colors"
                 >
                   Returns &amp; Exchanges
-                </a>
+                </Link>
               </li>
             </ul>
           </div>

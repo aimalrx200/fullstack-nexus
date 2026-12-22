@@ -1,6 +1,6 @@
 // apps/nexus-commerce/frontend/src/pages/storefront/CheckoutPage.jsx
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { loadStripe } from "@stripe/stripe-js";
 import {
@@ -21,10 +21,11 @@ import { useCart } from "../../hooks/useCart";
 import { useAuth } from "../../hooks/useAuth";
 import { orderApi } from "../../lib/api/orderApi";
 import { toast } from "sonner";
-import { ShieldCheck, ArrowRight, Lock, MapPin } from "lucide-react";
+import { ShieldCheck, ArrowRight, Lock, MapPin, ShoppingBag } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../../lib/api/queryKeys";
 import { CheckoutPageSkeleton } from "../../components/feedback/CheckoutPageSkeleton";
+import { EmptyState } from "../../components/feedback/EmptyState";
 
 const stripePromise = loadStripe(
   import.meta.env.VITE_STRIPE_PUBLIC_KEY || "pk_test_placeholder_key",
@@ -41,6 +42,18 @@ function CheckoutFormContent() {
 
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isFirstStepRender = useRef(true);
+
+  useEffect(() => {
+    if (isFirstStepRender.current) {
+      isFirstStepRender.current = false;
+      return;
+    }
+    const frameId = requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [step]);
 
   // Address & Contact Information State
   const [email, setEmail] = useState(user?.email || "");
@@ -66,6 +79,7 @@ function CheckoutFormContent() {
   const [pendingWalletOrder, setPendingWalletOrder] = useState(null);
   const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
   const [isAuthorizingWallet, setIsAuthorizingWallet] = useState(false);
+  const [isOrderCompleted, setIsOrderCompleted] = useState(false);
 
   // Stored in ref and generated only inside event handler (keeps render 100% pure)
   const idempotencyKeyRef = useRef(null);
@@ -274,6 +288,7 @@ function CheckoutFormContent() {
         }
 
         idempotencyKeyRef.current = null;
+        setIsOrderCompleted(true);
         clearCart();
         navigate(
           `/orders/track/${createdOrder?.orderNumber || createdOrder?._id}`,
@@ -298,6 +313,7 @@ function CheckoutFormContent() {
 
         idempotencyKeyRef.current = null;
         toast.success("Cash on Delivery booking confirmed!");
+        setIsOrderCompleted(true);
         clearCart();
         navigate(
           `/orders/track/${createdOrder?.orderNumber || createdOrder?._id}`,
@@ -333,6 +349,7 @@ function CheckoutFormContent() {
         `${paymentMethod === "jazzcash" ? "JazzCash" : "Easypaisa"} payment authorized!`,
       );
       idempotencyKeyRef.current = null;
+      setIsOrderCompleted(true);
       clearCart();
       setTimeout(() => {
         setIsWalletModalOpen(false);
@@ -349,6 +366,37 @@ function CheckoutFormContent() {
       setIsAuthorizingWallet(false);
     }
   };
+
+  if (
+    items.length === 0 &&
+    !isSubmitting &&
+    !isWalletModalOpen &&
+    !pendingWalletOrder &&
+    !isOrderCompleted
+  ) {
+    return (
+      <div className="max-w-2xl mx-auto py-8 animate-in fade-in duration-300">
+        <div className="p-6 sm:p-10 rounded-3xl bg-surface-card border border-border-main flex flex-col items-center">
+          <EmptyState
+            icon={ShoppingBag}
+            title="Your shopping bag is empty"
+            description="Add items to your shopping bag before proceeding to checkout."
+            actionLabel="Explore Catalog"
+            onAction={() => navigate("/catalog")}
+            className="py-6"
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/")}
+            className="text-text-muted hover:text-text-main"
+          >
+            Return to Home
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in duration-300">

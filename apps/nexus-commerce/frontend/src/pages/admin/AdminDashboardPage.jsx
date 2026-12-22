@@ -8,7 +8,6 @@ import { RecentOrdersCard } from "../../components/admin/dashboard/RecentOrdersC
 import { SalesChart } from "../../components/admin/analytics/SalesChart";
 import { GatewayPieChart } from "../../components/admin/analytics/GatewayPieChart";
 import { DashboardSkeleton } from "../../components/feedback/DashboardSkeleton";
-import { useDelayedLoading } from "../../hooks/useDelayedLoading";
 import { adminApi } from "../../lib/api/adminApi";
 import { queryKeys } from "../../lib/api/queryKeys";
 
@@ -27,19 +26,8 @@ export function AdminDashboardPage() {
 
   const isInitialLoading = isLoadingAnalytics || isLoadingOrders;
 
-  // ⏱️ Delay skeleton by 150ms (skips on cache hits) and holds for 400ms for visual stability
-  const showSkeleton = useDelayedLoading(isInitialLoading, {
-    delay: 150,
-    minDuration: 3000,
-  });
-
-  if (showSkeleton) {
+  if (isInitialLoading && (!analyticsData || !ordersData)) {
     return <DashboardSkeleton />;
-  }
-
-  // Prevent layout flash during the first 150ms window before skeleton or data renders
-  if (isInitialLoading && !analyticsData) {
-    return <div className="w-full min-h-125" aria-busy="true" />;
   }
 
   return (

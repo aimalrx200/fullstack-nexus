@@ -1,19 +1,29 @@
 // apps/nexus-commerce/frontend/src/layouts/AuthLayout.jsx
 
-import { Outlet, useLocation } from "react-router";
+import { useEffect } from "react";
+import { Outlet, Link, useLocation } from "react-router";
 import { Sparkles } from "lucide-react";
 import { PageTransition } from "../components/common/PageTransition";
 
 export function AuthLayout() {
   const location = useLocation();
 
+  useEffect(() => {
+    const frameId = requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [location.pathname]);
+
   return (
     <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-surface-app text-text-main relative selection:bg-brand-primary selection:text-white">
       <div className="w-full max-w-md space-y-5">
         {/* Brand Logo Header */}
         <div className="text-center space-y-1.5">
-          <a
-            href="/"
+          <Link
+            to="/"
             className="inline-flex items-center gap-2 select-none group"
           >
             <div className="w-10 h-10 rounded-2xl bg-linear-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-xl shadow-indigo-500/25 group-hover:scale-105 transition-transform shrink-0">
@@ -25,7 +35,7 @@ export function AuthLayout() {
                 COMMERCE
               </span>
             </div>
-          </a>
+          </Link>
         </div>
 
         {/* Outer Card with Smooth Height Transition */}

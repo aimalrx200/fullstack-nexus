@@ -1,6 +1,6 @@
 // apps/nexus-commerce/frontend/src/layouts/StorefrontLayout.jsx
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router";
 import { Navbar } from "../components/common/Navbar";
 import { Footer } from "../components/common/Footer";
@@ -17,6 +17,15 @@ export function StorefrontLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [authModal, setAuthModal] = useState({ isOpen: false, view: "login" });
+
+  useEffect(() => {
+    const frameId = requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [location.pathname]);
 
   const handleModalAuthSuccess = () => {
     setAuthModal({ isOpen: false, view: "login" });

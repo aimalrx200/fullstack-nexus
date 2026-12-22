@@ -1,12 +1,16 @@
 // apps/nexus-commerce/frontend/src/routes/Router.jsx
 
 import React, { Suspense, lazy } from "react";
-import { createBrowserRouter, RouterProvider, Outlet } from "react-router";
+import {
+  createBrowserRouter,
+  RouterProvider,
+  Outlet,
+  ScrollRestoration,
+} from "react-router";
 import { StorefrontLayout } from "../layouts/StorefrontLayout";
 import { AdminLayout } from "../layouts/AdminLayout";
 import { AuthLayout } from "../layouts/AuthLayout";
-import { ProtectedRoute, RoleGuard, GuestRoute } from "../lib/auth/guards";
-import { DashboardSkeleton } from "../components/feedback/DashboardSkeleton";
+import { RoleGuard, ProtectedRoute, GuestRoute } from "../lib/auth/guards";
 import LoginFormSkeleton from "../components/feedback/LoginFormSkeleton";
 
 // =============================================================================
@@ -115,13 +119,18 @@ function StorefrontSuspenseFallback() {
   return <div className="min-h-[60vh] w-full" aria-busy="true" />;
 }
 
-// Admin layout fallback: structured dashboard skeleton
+// Admin layout fallback: neutral height-preserving placeholder to avoid flashing DashboardSkeleton on sub-routes
 function AdminSuspenseFallback() {
-  return null;
+  return <div className="min-h-[60vh] w-full" aria-busy="true" />;
 }
 
 function RootLayout() {
-  return <Outlet />;
+  return (
+    <>
+      <ScrollRestoration />
+      <Outlet />
+    </>
+  );
 }
 
 const router = createBrowserRouter([

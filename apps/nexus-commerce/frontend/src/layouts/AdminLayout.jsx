@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Outlet, NavLink, useLocation } from "react-router";
+import { Outlet, NavLink, Link, useLocation } from "react-router";
 import {
   LayoutDashboard,
   BarChart3,
@@ -131,6 +131,12 @@ export function AdminLayout() {
   const desktopDropdownRef = useRef(null);
   const mobileDropdownRef = useRef(null);
   const settingsButtonRef = useRef(null);
+  const mainRef = useRef(null);
+
+  // Reset internal scroll container when switching admin pages
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0, behavior: "instant" });
+  }, [location.pathname]);
 
   const userRole = user?.role || "customer";
 
@@ -276,12 +282,12 @@ export function AdminLayout() {
           isMobileNavOpen
             ? "fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-surface-card p-5 shadow-2xl"
             : "hidden"
-        } lg:flex lg:w-64 lg:h-screen lg:sticky lg:top-0 bg-surface-card border-r border-border-main p-4 flex-col justify-between shrink-0 shadow-lg`}
+        } lg:flex lg:w-64 lg:h-dvh lg:sticky lg:top-0 bg-surface-card border-r border-border-main p-4 flex-col justify-between shrink-0 shadow-lg`}
       >
         <div className="space-y-6">
           <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
-            <a
-              href="/"
+            <Link
+              to="/"
               onClick={() => setIsMobileNavOpen(false)}
               className="flex items-center gap-2.5 group select-none"
               title="Return to Storefront"
@@ -302,7 +308,7 @@ export function AdminLayout() {
                   Operations Console
                 </span>
               </div>
-            </a>
+            </Link>
 
             <button
               type="button"
@@ -353,7 +359,7 @@ export function AdminLayout() {
       </aside>
 
       {/* 2. MAIN CONTENT WRAPPER */}
-      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 h-dvh overflow-hidden">
         <header className="h-16 px-3.5 sm:px-6 bg-surface-card/90 backdrop-blur-md border-b border-border-main flex items-center justify-between gap-3 sm:gap-4 z-30 shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
@@ -425,7 +431,10 @@ export function AdminLayout() {
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-5 lg:p-6 overflow-y-auto w-full min-w-0 custom-scrollbar">
+        <main
+          ref={mainRef}
+          className="flex-1 p-3 sm:p-5 lg:p-6 overflow-y-auto w-full min-w-0 custom-scrollbar"
+        >
           <PageTransition key={location.pathname}>
             <Outlet />
           </PageTransition>

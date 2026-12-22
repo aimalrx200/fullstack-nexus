@@ -13,7 +13,6 @@ import { OrderFulfillmentFSM } from "../../components/admin/orders/OrderFulfillm
 import { CourierTrackingModal } from "../../components/admin/orders/CourierTrackingModal";
 import { OrderSummaryCard } from "../../components/storefront/orders/OrderSummaryCard";
 import { OrderCardSkeleton } from "../../components/feedback/OrderCardSkeleton";
-import { useDelayedLoading } from "../../hooks/useDelayedLoading";
 import { useRealTimeStream } from "../../hooks/useRealTimeStream";
 import { toast } from "sonner";
 
@@ -27,10 +26,7 @@ export function OrderFulfillmentPage() {
     placeholderData: keepPreviousData,
   });
 
-  const showSkeleton = useDelayedLoading(isLoading, {
-    delay: 120,
-    minDuration: 3000,
-  });
+  const showSkeleton = isLoading && !data;
 
   // ⚡ Live Real-Time Stream Listener: Auto-updates both payment & fulfillment badges
   useRealTimeStream({

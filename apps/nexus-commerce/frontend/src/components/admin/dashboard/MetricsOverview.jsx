@@ -11,28 +11,32 @@ export function MetricsOverview({ metrics = {} }) {
       value: formatPrice(metrics.gmvUSD || 0, metrics.gmvPKR || 0),
       subtitle: `AOV: ${formatPrice(metrics.aovUSD || 0, metrics.aovPKR || 0)}`,
       icon: DollarSign,
-      color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
+      color:
+        "text-emerald-700 dark:text-emerald-400 bg-emerald-500/12 dark:bg-emerald-500/15 border-emerald-500/25",
     },
     {
       label: "Total Orders Placed",
       value: (metrics.totalOrders || 0).toLocaleString(),
       subtitle: "Processed in real time",
       icon: ShoppingCart,
-      color: "text-blue-400 bg-blue-500/10 border-blue-500/20",
+      color:
+        "text-blue-700 dark:text-blue-400 bg-blue-500/12 dark:bg-blue-500/15 border-blue-500/25",
     },
     {
       label: "Registered Customers",
       value: (metrics.totalCustomers || 0).toLocaleString(),
       subtitle: "Verified VIP Shoppers",
       icon: Users,
-      color: "text-indigo-400 bg-indigo-500/10 border-indigo-500/20",
+      color:
+        "text-indigo-700 dark:text-indigo-400 bg-indigo-500/12 dark:bg-indigo-500/15 border-indigo-500/25",
     },
     {
       label: "Low Stock Items",
       value: (metrics.lowStockCount || 0).toLocaleString(),
       subtitle: "Inventory threshold alerts",
       icon: AlertTriangle,
-      color: "text-amber-400 bg-amber-500/10 border-amber-500/20",
+      color:
+        "text-amber-700 dark:text-amber-400 bg-amber-500/12 dark:bg-amber-500/15 border-amber-500/25",
     },
   ];
 

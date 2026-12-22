@@ -19,14 +19,14 @@ export function LiveOrderStream() {
   return (
     <div className="p-5 rounded-2xl bg-surface-card border border-border-main space-y-4">
       {/* Header Bar */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center text-brand-primary">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center text-brand-primary shrink-0">
             <Sparkles className="w-4 h-4 animate-pulse" />
           </div>
-          <div>
-            <h3 className="text-xs sm:text-sm font-bold text-text-main flex items-center gap-2">
-              <span>Live Inbound Order Radar</span>
+          <div className="min-w-0">
+            <h3 className="text-xs sm:text-sm font-bold text-text-main flex flex-wrap items-center gap-2">
+              <span className="truncate">Live Inbound Order Radar</span>
               <Badge
                 variant={isConnected ? "success" : "warning"}
                 size="sm"
@@ -35,32 +35,31 @@ export function LiveOrderStream() {
                 {isConnected ? "LIVE STREAM" : "CONNECTING"}
               </Badge>
             </h3>
-            <p className="text-[11px] text-text-muted font-mono">
+            <p className="text-[11px] text-text-muted font-mono truncate">
               Auto-updating via SSE & Redis Pub/Sub
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
           {/* Sound Mute Toggle */}
           <button
             type="button"
             onClick={toggleSound}
-            className={`min-h-9 px-3 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`min-h-9 px-3 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer touch-manipulation ${
               soundAlertsEnabled
                 ? "bg-brand-primary/10 border-brand-primary/30 text-brand-primary"
                 : "bg-surface-elevated border-border-main text-text-muted hover:text-text-main"
             }`}
             title={soundAlertsEnabled ? "Mute Chimes" : "Enable Chimes"}
+            aria-label={soundAlertsEnabled ? "Mute Chimes" : "Enable Chimes"}
           >
             {soundAlertsEnabled ? (
-              <Bell className="w-3.5 h-3.5" />
+              <Bell className="w-3.5 h-3.5 shrink-0" />
             ) : (
-              <BellOff className="w-3.5 h-3.5" />
+              <BellOff className="w-3.5 h-3.5 shrink-0" />
             )}
-            <span className="hidden sm:inline">
-              {soundAlertsEnabled ? "Chimes Active" : "Muted"}
-            </span>
+            <span>{soundAlertsEnabled ? "Chimes Active" : "Muted"}</span>
           </button>
 
           {/* Clear Feed */}
@@ -68,10 +67,12 @@ export function LiveOrderStream() {
             <button
               type="button"
               onClick={clearStream}
-              className="min-h-9 px-2.5 rounded-xl bg-surface-elevated hover:bg-surface-hover text-text-faint hover:text-text-main border border-border-subtle transition-colors cursor-pointer"
+              className="min-h-9 px-2.5 rounded-xl bg-surface-elevated hover:bg-surface-hover text-text-muted hover:text-text-main border border-border-subtle flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer touch-manipulation"
               title="Clear feed"
+              aria-label="Clear feed"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Clear</span>
             </button>
           )}
         </div>

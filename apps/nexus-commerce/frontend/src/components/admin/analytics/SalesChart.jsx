@@ -37,7 +37,7 @@ export function SalesChart({ data = [] }) {
             7-Day rolling sales performance
           </p>
         </div>
-        <span className="text-xs font-mono font-bold text-emerald-400">
+        <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400">
           +24.8% vs last week
         </span>
       </div>
@@ -47,23 +47,33 @@ export function SalesChart({ data = [] }) {
           <AreaChart data={chartData}>
             <defs>
               <linearGradient id="gmvAreaGlow" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
+                <stop
+                  offset="5%"
+                  stopColor="var(--color-brand-primary)"
+                  stopOpacity={0.35}
+                />
+                <stop
+                  offset="95%"
+                  stopColor="var(--color-brand-primary)"
+                  stopOpacity={0.0}
+                />
               </linearGradient>
             </defs>
             <CartesianGrid
               strokeDasharray="3 3"
-              stroke="rgba(255,255,255,0.05)"
+              stroke="var(--color-border-subtle)"
             />
             <XAxis
               dataKey="day"
-              stroke="#64748b"
+              stroke="var(--color-text-muted)"
+              tick={{ fill: "var(--color-text-muted)" }}
               fontSize={11}
               fontFamily="monospace"
               tickLine={false}
             />
             <YAxis
-              stroke="#64748b"
+              stroke="var(--color-text-muted)"
+              tick={{ fill: "var(--color-text-muted)" }}
               fontSize={11}
               fontFamily="monospace"
               tickLine={false}
@@ -71,18 +81,22 @@ export function SalesChart({ data = [] }) {
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: "#0d111a",
-                borderColor: "rgba(255,255,255,0.12)",
+                backgroundColor: "var(--color-surface-card)",
+                borderColor: "var(--color-border-main)",
+                color: "var(--color-text-main)",
                 borderRadius: "0.75rem",
                 fontSize: "12px",
                 fontFamily: "monospace",
+                boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.15)",
               }}
+              itemStyle={{ color: "var(--color-text-main)" }}
+              labelStyle={{ color: "var(--color-text-muted)" }}
               formatter={(val) => [formatPrice(val, val * 280), "GMV Revenue"]}
             />
             <Area
               type="monotone"
               dataKey="gmv"
-              stroke="#3b82f6"
+              stroke="var(--color-brand-primary)"
               strokeWidth={2.5}
               fillOpacity={1}
               fill="url(#gmvAreaGlow)"
