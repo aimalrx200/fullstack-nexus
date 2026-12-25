@@ -70,7 +70,7 @@ export function LiveOrderStream() {
               </Badge>
             </h3>
             <p className="text-[11px] text-text-muted font-mono truncate">
-              Auto-updating via SSE & Redis Pub/Sub
+              Auto-updating every 5s
             </p>
           </div>
         </div>

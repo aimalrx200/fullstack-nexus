@@ -1,4 +1,6 @@
-import React from "react";
+// apps/nexus-commerce/frontend/src/components/storefront/catalog/StockTicker.jsx
+
+import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Radio } from "lucide-react";
 import apiClient from "../../../lib/api/client";
@@ -8,18 +10,36 @@ export function StockTicker({
   initialStock = 0,
   lowStockThreshold = 5,
 }) {
-  // Poll product stock every 30s — no SSE connection, no Lambda compute while idle
+  // ⚡ Delay the initial fetch by 0-5s per ticker so a catalog page with
+  // 12+ StockTickers doesn't trigger 12 simultaneous Lambda cold starts.
+  // The badge shows `initialStock` (accurate from catalog data) during the
+  // delay, so the user sees the correct value throughout.
+  const [isReady, setIsReady] = useState(false);
+  useEffect(() => {
+    const delay = Math.floor(Math.random() * 5000); // 0-4999ms
+    const timer = setTimeout(() => setIsReady(true), delay);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // ⚡ Jitter the poll interval per-ticker (60-90s) so subsequent polls also
+  // spread out instead of firing in a synchronized burst.
+  const pollInterval = useMemo(
+    () => 60000 + Math.floor(Math.random() * 30000),
+    [productId],
+  );
+
+  // Poll product stock — no SSE, no Lambda compute while idle
   const { data } = useQuery({
     queryKey: ["product-stock", productId],
     queryFn: async () => {
       const { data } = await apiClient.get(`/products/${productId}`);
       return data;
     },
-    enabled: Boolean(productId),
-    refetchInterval: 30000, // 30s cadence
-    refetchIntervalInBackground: false, // pause polling when tab hidden
-    refetchOnWindowFocus: true, // instant refresh on tab focus
-    staleTime: 25000,
+    enabled: isReady && Boolean(productId),
+    refetchInterval: pollInterval,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    staleTime: 55000, // < min(refetchInterval=60000) so focus triggers refetch
     retry: 1,
   });
 
@@ -29,16 +49,13 @@ export function StockTicker({
 
   if (product) {
     if (typeof product.aggregatedStock === "number") {
-      // Best case — backend returns total aggregated stock
       stock = product.aggregatedStock;
     } else if (Array.isArray(product.variants) && product.variants.length > 0) {
-      // Sum variant stocks (fixes the variant-vs-product mismatch the old SSE had)
       stock = product.variants.reduce(
         (sum, v) => sum + (typeof v.stock === "number" ? v.stock : 0),
         0,
       );
     } else if (typeof product.stock === "number") {
-      // Fallback — product-level stock field
       stock = product.stock;
     }
   }
