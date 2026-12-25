@@ -1,35 +1,21 @@
 import { useRealTimeStream } from "./useRealTimeStream";
-import { playOrderChime, playMessageAlert } from "../services/soundEffects";
+import { playMessageAlert } from "../services/soundEffects";
 
-/**
- * 1. Merchant Admin Live Order Stream
- */
-export function useAdminOrderStream({ onNewOrder, onStatusUpdate } = {}) {
-  return useRealTimeStream({
-    channelType: "admin",
-    events: {
-      "order:new": (order) => {
-        playOrderChime();
-        if (onNewOrder) onNewOrder(order);
-      },
-      "order:status_updated": (data) => {
-        if (onStatusUpdate) onStatusUpdate(data);
-      },
-    },
-  });
-}
+// (useAdminOrderStream removed — use `hooks/useAdminOrderStream.js` which is
+// Redux-connected and consumed by LiveOrderStream.jsx)
 
 /**
  * 2. Customer Order Tracking & Courier GPS Stream
  */
 export function useOrderTrackingStream(
   orderId,
-  { onLocationUpdate, onStatusUpdate } = {},
+  { onLocationUpdate, onStatusUpdate, guestEmail } = {},
 ) {
   return useRealTimeStream({
     channelType: "order",
     id: orderId,
     enabled: Boolean(orderId),
+    email: guestEmail || "",
     events: {
       "courier:location_update": (location) => {
         if (onLocationUpdate) onLocationUpdate(location);

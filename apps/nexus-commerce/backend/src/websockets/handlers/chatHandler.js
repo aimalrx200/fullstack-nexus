@@ -64,6 +64,9 @@ export const registerChatHandlers = (io, socket) => {
   socket.on("chat:typing", ({ conversationId, isTyping }) => {
     if (!conversationId) return;
     const room = `${WS_CHANNELS.CHAT_ROOM_PREFIX}${conversationId}`;
+    // ✅ Only sockets that actually joined the room may emit typing events
+    if (!socket.rooms.has(room)) return;
+
     const isStaff = checkIsStaff(socket.user);
 
     const senderName =
@@ -127,6 +130,9 @@ export const registerChatHandlers = (io, socket) => {
   // 4. Read Receipt Acknowledgement
   socket.on("chat:mark_read", async ({ conversationId }) => {
     if (!conversationId) return;
+    const room = `${WS_CHANNELS.CHAT_ROOM_PREFIX}${conversationId}`;
+    // ✅ Only sockets joined to this conversation can mark it read
+    if (!socket.rooms.has(room)) return;
 
     try {
       const isStaff = checkIsStaff(socket.user);
@@ -134,7 +140,6 @@ export const registerChatHandlers = (io, socket) => {
         $set: isStaff ? { unreadCountAdmin: 0 } : { unreadCountCustomer: 0 },
       });
 
-      const room = `${WS_CHANNELS.CHAT_ROOM_PREFIX}${conversationId}`;
       socket.to(room).emit(WS_CHANNELS.EVENT_CHAT_READ, {
         conversationId,
         readBy: isStaff ? "admin" : "customer",
@@ -142,5 +147,11 @@ export const registerChatHandlers = (io, socket) => {
     } catch (err) {
       logger.error({ msg: "chat:mark_read exception", error: err.message });
     }
+  });
+
+  // 5. Leave Conversation Room
+  socket.on("chat:leave", ({ conversationId }) => {
+    if (!conversationId) return;
+    socket.leave(`${WS_CHANNELS.CHAT_ROOM_PREFIX}${conversationId}`);
   });
 };

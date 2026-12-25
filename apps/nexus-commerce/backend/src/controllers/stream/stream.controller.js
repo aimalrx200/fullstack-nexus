@@ -20,9 +20,7 @@ const initSSEStream = (req, res, channelName, onCleanup) => {
     if (isCleanedUp || res.writableEnded || res.destroyed) return false;
     try {
       res.write(payload);
-      if (typeof res.flush === "function") {
-        res.flush();
-      }
+      if (typeof res.flush === "function") res.flush();
       return true;
     } catch (err) {
       logger.debug({
@@ -34,6 +32,10 @@ const initSSEStream = (req, res, channelName, onCleanup) => {
     }
   };
 
+  // ⚡ CRITICAL FOR VERCEL: Vercel function maxDuration ends the stream
+  // (10s on Hobby, 60s on Pro). Browsers auto-reconnect using this `retry`
+  // value. 500ms keeps reconnect gaps short on Hobby.
+  safeWrite("retry: 500\n\n");
   safeWrite(
     `event: connected\ndata: ${JSON.stringify({
       status: "connected",
@@ -44,15 +46,12 @@ const initSSEStream = (req, res, channelName, onCleanup) => {
 
   const heartbeatTimer = setInterval(() => {
     const success = safeWrite(": keep-alive\n\n");
-    if (!success) {
-      clearInterval(heartbeatTimer);
-    }
+    if (!success) clearInterval(heartbeatTimer);
   }, 15000);
 
   const cleanup = () => {
     if (isCleanedUp) return;
     isCleanedUp = true;
-
     clearInterval(heartbeatTimer);
 
     if (onCleanup && typeof onCleanup === "function") {
@@ -73,11 +72,7 @@ const initSSEStream = (req, res, channelName, onCleanup) => {
         // Stream already ended
       }
     }
-
-    logger.debug({
-      msg: "SSE connection cleanly closed",
-      channel: channelName,
-    });
+    logger.debug({ msg: "SSE connection cleanly closed", channel: channelName });
   };
 
   req.on("close", cleanup);
@@ -87,6 +82,11 @@ const initSSEStream = (req, res, channelName, onCleanup) => {
   res.on("error", cleanup);
 
   return { safeWrite, cleanup };
+};
+
+const eventLine = (event) => {
+  const id = Date.now();
+  return `id: ${id}\nevent: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`;
 };
 
 export const streamAdminOrders = async (req, res) => {
@@ -102,11 +102,11 @@ export const streamAdminOrders = async (req, res) => {
   });
 
   unsubOrders = subscribeToChannel(orderChannel, (event) => {
-    safeWrite(`event: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`);
+    safeWrite(eventLine(event));
   });
 
   unsubSupport = subscribeToChannel(supportChannel, (event) => {
-    safeWrite(`event: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`);
+    safeWrite(eventLine(event));
   });
 };
 
@@ -134,22 +134,30 @@ export const streamOrderTracking = async (req, res) => {
       .json({ success: false, message: "Order not found." });
   }
 
+  const queryGuestId =
+    req.query.guestSessionId || req.headers["x-guest-session-id"] || "";
+
   const isStaff = ["support_agent", "merchant_admin", "super_admin"].includes(
     req.user?.role,
   );
   const isRegisteredOwner =
     req.user && order.userId && req.user.id === order.userId.toString();
-  const isGuestVerified =
+  // ⚡ Guest access: session-id match (same-browser) OR email match (receipt link)
+  const isGuestSessionMatch =
+    !order.userId &&
+    queryGuestId &&
+    order.guestSessionId &&
+    order.guestSessionId === queryGuestId;
+  const isGuestEmailMatch =
     !order.userId &&
     queryEmail &&
     queryEmail === order.customerEmail.toLowerCase();
-  const isGuestDirectLookup = !order.userId;
 
   if (
     !isStaff &&
     !isRegisteredOwner &&
-    !isGuestVerified &&
-    !isGuestDirectLookup
+    !isGuestSessionMatch &&
+    !isGuestEmailMatch
   ) {
     return res.status(403).json({
       success: false,
@@ -165,7 +173,7 @@ export const streamOrderTracking = async (req, res) => {
   });
 
   unsubscribe = subscribeToChannel(channel, (event) => {
-    safeWrite(`event: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`);
+    safeWrite(eventLine(event));
   });
 };
 
@@ -179,7 +187,7 @@ export const streamProductStock = async (req, res) => {
   });
 
   unsubscribe = subscribeToChannel(channel, (event) => {
-    safeWrite(`event: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`);
+    safeWrite(eventLine(event));
   });
 };
 
@@ -220,9 +228,10 @@ export const streamChat = async (req, res) => {
   );
 
   if (!isOwner && !isStaff) {
-    return res
-      .status(403)
-      .json({ success: false, message: "Unauthorized access to chat stream." });
+    return res.status(403).json({
+      success: false,
+      message: "Unauthorized access to chat stream.",
+    });
   }
 
   const channel = `${WS_CHANNELS.CHAT_ROOM_PREFIX}${conversationId}`;
@@ -233,6 +242,6 @@ export const streamChat = async (req, res) => {
   });
 
   unsubscribe = subscribeToChannel(channel, (event) => {
-    safeWrite(`event: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`);
+    safeWrite(eventLine(event));
   });
 };

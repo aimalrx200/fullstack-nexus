@@ -63,7 +63,13 @@ export const runInventoryReconciliation = async () => {
       }
 
       // Broadcast live stock to storefront in case stuck holds were freed
-      broadcastStockDrop(variant.productId, variant._id, actualAvailable);
+      if (variant.productId) {
+        await broadcastStockDrop(
+          variant.productId,
+          variant._id,
+          actualAvailable,
+        );
+      }
     }
 
     logger.debug({

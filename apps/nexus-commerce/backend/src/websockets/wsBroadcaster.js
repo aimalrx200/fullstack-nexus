@@ -10,10 +10,7 @@ export const setSocketIOInstance = (io) => {
 
 export const getSocketIOInstance = () => ioInstance;
 
-/**
- * Emits incoming orders to the merchant admin room and SSE subscribers.
- */
-export const broadcastNewOrder = (order) => {
+export const broadcastNewOrder = async (order) => {
   const payload = {
     orderId: order._id,
     orderNumber: order.orderNumber,
@@ -25,15 +22,13 @@ export const broadcastNewOrder = (order) => {
     createdAt: order.createdAt,
   };
 
-  // 1. Socket.io broadcast (Localhost dev mode)
   if (ioInstance) {
     ioInstance
       .to(WS_CHANNELS.ADMIN_ORDERS_ROOM)
       .emit(WS_CHANNELS.EVENT_NEW_ORDER, payload);
   }
 
-  // 2. Redis PubSub / SSE bridge (Serverless production)
-  publishEvent(WS_CHANNELS.ADMIN_ORDERS_ROOM, {
+  await publishEvent(WS_CHANNELS.ADMIN_ORDERS_ROOM, {
     type: WS_CHANNELS.EVENT_NEW_ORDER,
     data: payload,
   });
@@ -44,10 +39,7 @@ export const broadcastNewOrder = (order) => {
   });
 };
 
-/**
- * Broadcasts order status updates (e.g. confirmed -> dispatched -> delivered).
- */
-export const broadcastOrderStatusUpdate = (
+export const broadcastOrderStatusUpdate = async (
   orderId,
   status,
   timeline,
@@ -58,7 +50,7 @@ export const broadcastOrderStatusUpdate = (
     orderId,
     status,
     timeline,
-    ...(paymentStatus && { paymentStatus }), // 👈 Include paymentStatus
+    ...(paymentStatus && { paymentStatus }),
   };
 
   if (ioInstance) {
@@ -68,21 +60,20 @@ export const broadcastOrderStatusUpdate = (
       .emit(WS_CHANNELS.EVENT_ORDER_STATUS, payload);
   }
 
-  publishEvent(trackingRoom, {
-    type: WS_CHANNELS.EVENT_ORDER_STATUS,
-    data: payload,
-  });
-
-  publishEvent(WS_CHANNELS.ADMIN_ORDERS_ROOM, {
-    type: WS_CHANNELS.EVENT_ORDER_STATUS,
-    data: payload,
-  });
+  // Await both publishes so the Lambda does not freeze before Redis confirms
+  await Promise.all([
+    publishEvent(trackingRoom, {
+      type: WS_CHANNELS.EVENT_ORDER_STATUS,
+      data: payload,
+    }),
+    publishEvent(WS_CHANNELS.ADMIN_ORDERS_ROOM, {
+      type: WS_CHANNELS.EVENT_ORDER_STATUS,
+      data: payload,
+    }),
+  ]);
 };
 
-/**
- * Broadcasts flash-sale stock drops to product page viewers.
- */
-export const broadcastStockDrop = (productId, variantId, newStock) => {
+export const broadcastStockDrop = async (productId, variantId, newStock) => {
   const stockRoom = `${WS_CHANNELS.STOCK_ROOM_PREFIX}${productId}`;
   const payload = { productId, variantId, newStock };
 
@@ -90,16 +81,17 @@ export const broadcastStockDrop = (productId, variantId, newStock) => {
     ioInstance.to(stockRoom).emit(WS_CHANNELS.EVENT_STOCK_UPDATE, payload);
   }
 
-  publishEvent(stockRoom, {
+  await publishEvent(stockRoom, {
     type: WS_CHANNELS.EVENT_STOCK_UPDATE,
     data: payload,
   });
 };
 
-/**
- * Broadcasts live courier coordinates to the customer order tracking room.
- */
-export const broadcastCourierLocation = (orderId, coordinates, statusLabel) => {
+export const broadcastCourierLocation = async (
+  orderId,
+  coordinates,
+  statusLabel,
+) => {
   const trackingRoom = `${WS_CHANNELS.TRACKING_ROOM_PREFIX}${orderId}`;
   const payload = {
     orderId,
@@ -114,23 +106,20 @@ export const broadcastCourierLocation = (orderId, coordinates, statusLabel) => {
       .emit(WS_CHANNELS.EVENT_COURIER_LOCATION, payload);
   }
 
-  publishEvent(trackingRoom, {
+  await publishEvent(trackingRoom, {
     type: WS_CHANNELS.EVENT_COURIER_LOCATION,
     data: payload,
   });
 };
 
-/**
- * Emits real-time customer support messages to a specific conversation room.
- */
-export const broadcastChatMessage = (conversationId, message) => {
+export const broadcastChatMessage = async (conversationId, message) => {
   const chatRoom = `${WS_CHANNELS.CHAT_ROOM_PREFIX}${conversationId}`;
 
   if (ioInstance) {
     ioInstance.to(chatRoom).emit(WS_CHANNELS.EVENT_CHAT_MESSAGE, message);
   }
 
-  publishEvent(chatRoom, {
+  await publishEvent(chatRoom, {
     type: WS_CHANNELS.EVENT_CHAT_MESSAGE,
     data: message,
   });

@@ -19,6 +19,8 @@ import { useAuth } from "./useAuth";
 import { getSocket } from "../services/socketClient";
 import { toast } from "sonner";
 
+const IS_PROD = import.meta.env.PROD;
+
 export function useSupportChat() {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
@@ -91,6 +93,18 @@ export function useSupportChat() {
     },
   });
 
+  // Catch-up on SSE reconnect (Vercel function timeout → EventSource reconnect)
+  const wasConnectedRef = useRef(false);
+  useEffect(() => {
+    if (isConnected && !wasConnectedRef.current && activeConversationId) {
+      // Refetch active conversation messages to catch missed events
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.support.conversation(user?.id || "guest"),
+      });
+    }
+    wasConnectedRef.current = isConnected;
+  }, [isConnected, activeConversationId, queryClient, user?.id]);
+
   // 3. Send Message Mutation
   const sendMessageMutation = useMutation({
     mutationFn: (payload) =>
@@ -120,18 +134,21 @@ export function useSupportChat() {
     (typingState) => {
       if (!activeConversationId) return;
 
-      const socket = getSocket();
-      if (socket && socket.connected) {
-        socket.emit("chat:typing", {
+      // ⚡ Prod = SSE via REST; Dev = Socket.IO. Never both.
+      if (IS_PROD) {
+        supportApi.emitTyping({
           conversationId: activeConversationId,
           isTyping: typingState,
         });
+      } else {
+        const socket = getSocket();
+        if (socket && socket.connected) {
+          socket.emit("chat:typing", {
+            conversationId: activeConversationId,
+            isTyping: typingState,
+          });
+        }
       }
-
-      supportApi.emitTyping({
-        conversationId: activeConversationId,
-        isTyping: typingState,
-      });
 
       if (typingTimeoutRef.current) {
         clearTimeout(typingTimeoutRef.current);
@@ -139,16 +156,20 @@ export function useSupportChat() {
 
       if (typingState) {
         typingTimeoutRef.current = setTimeout(() => {
-          if (socket && socket.connected) {
-            socket.emit("chat:typing", {
+          if (IS_PROD) {
+            supportApi.emitTyping({
               conversationId: activeConversationId,
               isTyping: false,
             });
+          } else {
+            const socket = getSocket();
+            if (socket && socket.connected) {
+              socket.emit("chat:typing", {
+                conversationId: activeConversationId,
+                isTyping: false,
+              });
+            }
           }
-          supportApi.emitTyping({
-            conversationId: activeConversationId,
-            isTyping: false,
-          });
         }, 2500);
       }
     },

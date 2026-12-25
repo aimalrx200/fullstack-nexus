@@ -15,6 +15,7 @@ import { cartApi } from "../lib/api/cartApi";
 import { queryKeys } from "../lib/api/queryKeys";
 import { AuthManager } from "../lib/auth/AuthManager";
 import { STORAGE_KEYS } from "../config/constants";
+import { disconnectSocket } from "../services/socketClient";
 import { toast } from "sonner";
 
 export function useAuth() {
@@ -108,11 +109,13 @@ export function useAuth() {
       dispatch(clearCredentials());
       queryClient.setQueryData(queryKeys.auth.me(), null);
       queryClient.invalidateQueries({ queryKey: queryKeys.cart.all });
+      disconnectSocket(); // ← close socket so next login re-authenticates
       toast.success("Signed out successfully");
     },
     onError: () => {
       dispatch(clearCredentials());
       queryClient.setQueryData(queryKeys.auth.me(), null);
+      disconnectSocket(); // ← defensive
     },
   });
 
@@ -122,6 +125,12 @@ export function useAuth() {
       dispatch(setCredentials(data.user));
       queryClient.setQueryData(queryKeys.auth.me(), data.user);
       triggerGuestCartMerge();
+      // Force socket reconnect with new cookies
+      if (import.meta.env.PROD) {
+        // SSE reconnects on next hook mount; nothing to do
+      } else {
+        disconnectSocket(); // next useRealTimeStream hook will call getSocket().connect()
+      }
       toast.success(data.message || `Signed in as Demo ${data.user.role}`);
     },
   });

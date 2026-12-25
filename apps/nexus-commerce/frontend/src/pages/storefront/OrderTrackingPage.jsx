@@ -1,7 +1,7 @@
 // apps/nexus-commerce/frontend/src/pages/storefront/OrderTrackingPage.jsx
 
 import React from "react";
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LiveDeliveryMap } from "../../components/storefront/orders/LiveDeliveryMap";
 import { OrderTimeline } from "../../components/storefront/orders/OrderTimeline";
@@ -13,17 +13,22 @@ import { queryKeys } from "../../lib/api/queryKeys";
 
 export function OrderTrackingPage() {
   const { orderId } = useParams();
+  const [searchParams] = useSearchParams();
+  const guestEmail = searchParams.get("email") || "";
   const queryClient = useQueryClient();
+  const orderQueryKey = [...queryKeys.orders.detail(orderId), guestEmail];
 
   const { data: order, isLoading } = useQuery({
-    queryKey: queryKeys.orders.detail(orderId),
-    queryFn: () => orderApi.getOrderById(orderId),
+    queryKey: orderQueryKey,
+    queryFn: () =>
+      orderApi.getOrderById(orderId, { email: guestEmail || undefined }),
   });
 
   // ⚡ Live SSE / Socket Stream Listener: Automatically updates order state on status & location broadcasts
   const { isConnected } = useOrderTrackingStream(order?._id, {
+    guestEmail,
     onStatusUpdate: (statusPayload) => {
-      queryClient.setQueryData(queryKeys.orders.detail(orderId), (oldOrder) => {
+      queryClient.setQueryData(orderQueryKey, (oldOrder) => {
         if (!oldOrder) return oldOrder;
         return {
           ...oldOrder,
@@ -34,7 +39,7 @@ export function OrderTrackingPage() {
       });
     },
     onLocationUpdate: (locationPayload) => {
-      queryClient.setQueryData(queryKeys.orders.detail(orderId), (oldOrder) => {
+      queryClient.setQueryData(orderQueryKey, (oldOrder) => {
         if (!oldOrder) return oldOrder;
         return {
           ...oldOrder,

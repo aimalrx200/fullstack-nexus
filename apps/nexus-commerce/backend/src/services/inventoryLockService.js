@@ -214,7 +214,9 @@ export const commitInventoryDeduction = async (cartItems, cartId = null) => {
         await cacheStore.del(`stock:${v._id}`);
         await cacheStore.del(`holds:${v._id}`);
       }
-      broadcastStockDrop(v.productId, v._id, v.stock);
+      if (v.productId) {
+        await broadcastStockDrop(v.productId, v._id, v.stock);
+      }
     }
 
     logger.info({

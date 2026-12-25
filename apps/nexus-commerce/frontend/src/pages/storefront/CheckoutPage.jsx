@@ -21,7 +21,13 @@ import { useCart } from "../../hooks/useCart";
 import { useAuth } from "../../hooks/useAuth";
 import { orderApi } from "../../lib/api/orderApi";
 import { toast } from "sonner";
-import { ShieldCheck, ArrowRight, Lock, MapPin, ShoppingBag } from "lucide-react";
+import {
+  ShieldCheck,
+  ArrowRight,
+  Lock,
+  MapPin,
+  ShoppingBag,
+} from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../../lib/api/queryKeys";
 import { CheckoutPageSkeleton } from "../../components/feedback/CheckoutPageSkeleton";
@@ -211,9 +217,7 @@ function CheckoutFormContent() {
       };
 
       // 1. Create initial order record on the backend with idempotency enforcement
-      const data = await orderApi.createOrder(orderPayload, {
-        headers: { "x-idempotency-key": idempotencyKey },
-      });
+      const data = await orderApi.createOrder(orderPayload, idempotencyKey);
       const createdOrder = data.order;
       const paymentInfo = data.payment;
 

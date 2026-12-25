@@ -48,10 +48,34 @@ export const handleStripeWebhook = async (req, res) => {
     const paymentIntent = event.data.object;
     const { orderId, orderNumber } = paymentIntent.metadata || {};
 
-    // Check if order was already paid via direct client confirmation
+    // ⚡ Synthetic test events (like `stripe trigger`) have metadata: {} and no
+    // orderId. Return 200 so Stripe marks the delivery as success and stops
+    // retrying — we don't want to process them.
+    if (!orderId) {
+      logger.info({
+        msg: "Stripe payment_intent.succeeded ignored — no orderId in metadata (likely a test trigger)",
+        paymentIntentId: paymentIntent.id,
+        amount: paymentIntent.amount,
+        currency: paymentIntent.currency,
+      });
+      return res.status(200).json({ received: true, ignored: "no orderId" });
+    }
+
     const existingOrder = await Order.findById(orderId);
     if (!existingOrder) {
-      return res.status(404).json({ error: "Order not found" });
+      // Return 200 so Stripe stops retrying — the order legitimately doesn't exist.
+      // If this happens on a real payment, we want to know via the log, not via
+      // infinite retries.
+      logger.warn({
+        msg: "Stripe payment_intent.succeeded — order not found",
+        orderId,
+        paymentIntentId: paymentIntent.id,
+        amount: paymentIntent.amount,
+        currency: paymentIntent.currency,
+      });
+      return res
+        .status(200)
+        .json({ received: true, ignored: "order not found" });
     }
 
     if (existingOrder.paymentStatus === "paid") {

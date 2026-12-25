@@ -1,5 +1,4 @@
 // apps/nexus-commerce/backend/src/controllers/admin/orderFulfillment.controller.js
-
 import { Order } from "#models/index.js";
 import { transitionOrderStatus } from "#services/orderFSMService.js";
 import {
@@ -8,6 +7,7 @@ import {
 } from "#websockets/wsBroadcaster.js";
 import { asyncHandler } from "#utils/asyncHandler.js";
 import { logger } from "#config/logger.js";
+import env from "#config/env.js";
 
 export const getAllOrders = asyncHandler(async (req, res) => {
   const {
@@ -24,19 +24,15 @@ export const getAllOrders = asyncHandler(async (req, res) => {
   const skip = (parsedPage - 1) * parsedLimit;
 
   const query = {};
-
   if (fulfillmentStatus && fulfillmentStatus !== "ALL") {
     query.fulfillmentStatus = fulfillmentStatus;
   }
-
   if (paymentStatus && paymentStatus !== "ALL") {
     query.paymentStatus = paymentStatus;
   }
-
   if (paymentMethod && paymentMethod !== "ALL") {
     query.paymentMethod = paymentMethod;
   }
-
   if (search && search.trim()) {
     const term = search.trim();
     query.$or = [
@@ -117,13 +113,12 @@ export const assignCourierTracking = asyncHandler(async (req, res) => {
 
   await order.save();
 
-  // Broadcast location & status simultaneously
-  broadcastCourierLocation(
+  await broadcastCourierLocation(
     order._id,
     order.courier.currentLocation,
     `Dispatched with ${carrier}`,
   );
-  broadcastOrderStatusUpdate(
+  await broadcastOrderStatusUpdate(
     order._id,
     "dispatched",
     order.timeline,
@@ -143,6 +138,7 @@ export const simulateCourierDelivery = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Order not found." });
   }
 
+  // Ensure order is at least dispatched before "delivery" — persist + broadcast
   if (
     order.fulfillmentStatus !== "dispatched" &&
     order.fulfillmentStatus !== "delivered"
@@ -162,7 +158,7 @@ export const simulateCourierDelivery = asyncHandler(async (req, res) => {
       triggeredBy: "simulator",
     });
     await order.save();
-    broadcastOrderStatusUpdate(
+    await broadcastOrderStatusUpdate(
       order._id,
       "dispatched",
       order.timeline,
@@ -175,29 +171,59 @@ export const simulateCourierDelivery = asyncHandler(async (req, res) => {
     lng: 74.3587,
     label: "Fulfillment Center (Gulberg III)",
   };
-
   const destination = order.shippingAddress?.coordinates?.lat
     ? {
         lat: order.shippingAddress.coordinates.lat,
         lng: order.shippingAddress.coordinates.lng,
-        label: `${order.shippingAddress.street}, ${order.shippingAddress.city}`,
+        label:
+          `${order.shippingAddress.street || ""}, ${order.shippingAddress.city || ""}`.trim(),
       }
-    : { lat: 31.4697, lng: 74.2728, label: "Customer Residence (DHA Phase 5)" };
+    : {
+        lat: 31.4697,
+        lng: 74.2728,
+        label: "Customer Residence (DHA Phase 5)",
+      };
 
+  // ⚡ PRODUCTION (Vercel serverless): cannot hold a timer for 16s.
+  // Do the transition synchronously so the Lambda completes the work
+  // before the runtime freezes. The client animates the marker locally.
+  if (env.NODE_ENV === "production") {
+    try {
+      await broadcastCourierLocation(
+        order._id,
+        destination,
+        "Package Delivered",
+      );
+      await transitionOrderStatus({
+        orderId: order._id,
+        targetStatus: "delivered",
+        note: "Package handed over to customer (GPS Telemetry Completed)",
+        triggeredBy: "courier_gps",
+      });
+    } catch (err) {
+      logger.warn({
+        msg: "Prod GPS simulation transition notice",
+        error: err.message,
+      });
+    }
+    return res.status(200).json({
+      success: true,
+      message: "Live courier delivery completed.",
+      mode: "sync",
+    });
+  }
+
+  // ⚡ DEVELOPMENT: animated multi-step telemetry via setTimeout
   const waypoints = [];
   const steps = 8;
-
   for (let i = 0; i <= steps; i++) {
     const fraction = i / steps;
     const jitterLat =
       i === 0 || i === steps ? 0 : (Math.random() - 0.5) * 0.004;
     const jitterLng =
       i === 0 || i === steps ? 0 : (Math.random() - 0.5) * 0.004;
-
-    const lat =
-      origin.lat + (destination.lat - origin.lat) * fraction + jitterLat;
-    const lng =
-      origin.lng + (destination.lng - origin.lng) * fraction + jitterLng;
+    const lat = origin.lat + (destination.lat - origin.lat) * fraction + jitterLat;
+    const lng = origin.lng + (destination.lng - origin.lng) * fraction + jitterLng;
 
     let statusLabel = "Out for Delivery";
     if (i === 0) statusLabel = "Courier picked up parcel from hub";
@@ -220,23 +246,29 @@ export const simulateCourierDelivery = asyncHandler(async (req, res) => {
 
   waypoints.forEach((wp, index) => {
     setTimeout(async () => {
-      broadcastCourierLocation(order._id, wp.coordinates, wp.statusLabel);
-
-      if (wp.step === waypoints.length) {
-        // ⚡ Transition to delivered using FSM service to auto-settle payment
-        try {
-          await transitionOrderStatus({
-            orderId: order._id,
-            targetStatus: "delivered",
-            note: "Package handed over to customer (GPS Telemetry Completed)",
-            triggeredBy: "courier_gps",
-          });
-        } catch (err) {
-          logger.warn({
-            msg: "GPS simulator transition notice",
-            error: err.message,
-          });
+      try {
+        await broadcastCourierLocation(
+          order._id,
+          wp.coordinates,
+          wp.statusLabel,
+        );
+        if (wp.step === waypoints.length) {
+          try {
+            await transitionOrderStatus({
+              orderId: order._id,
+              targetStatus: "delivered",
+              note: "Package handed over to customer (GPS Telemetry Completed)",
+              triggeredBy: "courier_gps",
+            });
+          } catch (err) {
+            logger.warn({
+              msg: "GPS simulator transition notice",
+              error: err.message,
+            });
+          }
         }
+      } catch (err) {
+        logger.warn({ msg: "Waypoint broadcast error", error: err.message });
       }
     }, index * 2000);
   });
@@ -245,5 +277,6 @@ export const simulateCourierDelivery = asyncHandler(async (req, res) => {
     success: true,
     message: "Live courier delivery simulation started.",
     waypointsCount: waypoints.length,
+    mode: "animated",
   });
 });

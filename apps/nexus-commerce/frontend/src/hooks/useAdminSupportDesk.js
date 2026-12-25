@@ -227,6 +227,15 @@ export function useAdminSupportDesk() {
         );
       },
     },
+    onReconnect: () => {
+      // Catch up conversation list and active thread
+      queryClient.invalidateQueries({ queryKey: queryKeys.support.all });
+      if (activeId) {
+        queryClient.invalidateQueries({
+          queryKey: ["support", "conversation", activeId],
+        });
+      }
+    },
   });
 
   // 5. Send Message Mutation

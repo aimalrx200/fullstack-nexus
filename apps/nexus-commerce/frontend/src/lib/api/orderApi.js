@@ -9,13 +9,9 @@ export const orderApi = {
     return data;
   },
 
-  getOrderById: async (orderId, email = "") => {
-    const headers = email ? { "x-customer-email": email } : {};
+  getOrderById: async (orderId, { email } = {}) => {
     const params = email ? { email } : {};
-    const { data } = await apiClient.get(`/orders/${orderId}`, {
-      headers,
-      params,
-    });
+    const { data } = await apiClient.get(`/orders/${orderId}`, { params });
     return data.order;
   },
 

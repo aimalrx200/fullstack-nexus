@@ -21,16 +21,13 @@ if (env.REDIS_URL && env.NODE_ENV !== "test") {
       maxRetriesPerRequest: 3,
       enableOfflineQueue: true,
       retryStrategy: (times) => {
-        if (times > 5) {
-          if (!usingFallback) {
-            usingFallback = true;
-            logger.warn({
-              msg: "⚠️ Redis connection exceeded max retries. Using local LRU memory fallback.",
-            });
-          }
-          return null;
+        if (times > 5 && !usingFallback) {
+          usingFallback = true;
+          logger.warn({
+            msg: "⚠️ Redis retry exceeded — continuing with capped backoff (will recover)",
+          });
         }
-        return Math.min(times * 200, 3000);
+        return Math.min(times * 500, 10000);
       },
     });
 

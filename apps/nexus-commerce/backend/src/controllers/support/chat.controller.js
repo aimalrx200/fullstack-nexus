@@ -21,6 +21,19 @@ const checkIsStaff = (user) => {
   );
 };
 
+const isConversationOwner = (conversation, user, guestSessionId) => {
+  if (user && conversation.customerId) {
+    return (
+      conversation.customerId.toString() === (user.id || user._id).toString()
+    );
+  }
+  if (guestSessionId && conversation.guestSessionId) {
+    return conversation.guestSessionId === guestSessionId;
+  }
+  // Legacy: no customerId and no guest — treat as public demo thread
+  return !conversation.customerId && !user;
+};
+
 /**
  * Load all message history and mark opposing messages as read in MongoDB
  * GET /api/v1/support/conversations/:conversationId/messages
@@ -39,46 +52,16 @@ export const getConversationMessages = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Conversation not found." });
   }
 
+  // Ownership guard
   const isStaff = checkIsStaff(req.user);
-  const chatRoom = `${WS_CHANNELS.CHAT_ROOM_PREFIX}${conversationId}`;
-
-  // 1. Reset counters and update individual messages to isRead = true
-  if (isStaff) {
-    if (conversation.unreadCountAdmin > 0) {
-      conversation.unreadCountAdmin = 0;
-      await conversation.save();
-    }
-    await Message.updateMany(
-      { conversationId, senderType: "customer", isRead: false },
-      { $set: { isRead: true } },
-    );
-  } else {
-    if (conversation.unreadCountCustomer > 0) {
-      conversation.unreadCountCustomer = 0;
-      await conversation.save();
-    }
-    await Message.updateMany(
-      { conversationId, senderType: "admin", isRead: false },
-      { $set: { isRead: true } },
-    );
+  const guestSessionId =
+    req.headers["x-guest-session-id"] || req.query.guestSessionId;
+  const isOwner = isConversationOwner(conversation, req.user, guestSessionId);
+  if (!isStaff && !isOwner) {
+    return res.status(403).json({ success: false, message: "Unauthorized." });
   }
 
-  // 2. Broadcast read receipt to room
-  const readPayload = {
-    conversationId,
-    readBy: isStaff ? "admin" : "customer",
-  };
-
-  const io = getSocketIOInstance();
-  if (io) {
-    io.to(chatRoom).emit(WS_CHANNELS.EVENT_CHAT_READ, readPayload);
-  }
-
-  publishEvent(chatRoom, {
-    type: WS_CHANNELS.EVENT_CHAT_READ,
-    data: readPayload,
-  });
-
+  // READ-ONLY — no counter resets here. Use PATCH /read (markConversationRead).
   const messages = await Message.find({ conversationId })
     .sort({ createdAt: 1 })
     .lean();
@@ -97,6 +80,21 @@ export const getConversationMessages = asyncHandler(async (req, res) => {
 export const markConversationRead = asyncHandler(async (req, res) => {
   const { conversationId } = req.params;
   const isStaff = checkIsStaff(req.user);
+  const guestSessionId =
+    req.headers["x-guest-session-id"] || req.query.guestSessionId;
+
+  const conversation = await Conversation.findById(conversationId);
+  if (!conversation) {
+    return res
+      .status(404)
+      .json({ success: false, message: "Conversation not found." });
+  }
+
+  const isOwner = isConversationOwner(conversation, req.user, guestSessionId);
+  if (!isStaff && !isOwner) {
+    return res.status(403).json({ success: false, message: "Unauthorized." });
+  }
+
   const chatRoom = `${WS_CHANNELS.CHAT_ROOM_PREFIX}${conversationId}`;
 
   if (isStaff) {
@@ -123,11 +121,9 @@ export const markConversationRead = asyncHandler(async (req, res) => {
   };
 
   const io = getSocketIOInstance();
-  if (io) {
-    io.to(chatRoom).emit(WS_CHANNELS.EVENT_CHAT_READ, readPayload);
-  }
+  if (io) io.to(chatRoom).emit(WS_CHANNELS.EVENT_CHAT_READ, readPayload);
 
-  publishEvent(chatRoom, {
+  await publishEvent(chatRoom, {
     type: WS_CHANNELS.EVENT_CHAT_READ,
     data: readPayload,
   });
@@ -166,7 +162,7 @@ export const broadcastTypingStatus = asyncHandler(async (req, res) => {
     io.to(chatRoom).emit(WS_CHANNELS.EVENT_CHAT_TYPING, payload);
   }
 
-  publishEvent(chatRoom, {
+  await publishEvent(chatRoom, {
     type: WS_CHANNELS.EVENT_CHAT_TYPING,
     data: payload,
   });
@@ -222,7 +218,7 @@ export const sendMessage = asyncHandler(async (req, res) => {
     req.body;
   const isStaff = checkIsStaff(req.user);
   const senderType = isStaff ? "admin" : "customer";
-  const userId = req.user?.id;
+  const userId = req.user?.id || req.user?._id;
   const guestSessionId =
     req.headers["x-guest-session-id"] || req.body.guestSessionId;
 
@@ -231,6 +227,18 @@ export const sendMessage = asyncHandler(async (req, res) => {
 
   if (conversationId) {
     conversation = await Conversation.findById(conversationId);
+    if (conversation) {
+      const isOwner = isConversationOwner(
+        conversation,
+        req.user,
+        guestSessionId,
+      );
+      if (!isStaff && !isOwner) {
+        return res
+          .status(403)
+          .json({ success: false, message: "Unauthorized." });
+      }
+    }
   }
 
   if (!conversation) {
@@ -297,15 +305,15 @@ export const sendMessage = asyncHandler(async (req, res) => {
     { new: true },
   ).populate("customerId", "name email avatarUrl");
 
-  broadcastChatMessage(conversation._id, message);
+  await broadcastChatMessage(conversation._id, message);
 
   if (isNewConversation) {
-    publishEvent("admin:support_desk", {
+    await publishEvent("admin:support_desk", {
       type: "chat:new_conversation",
       data: updatedConversation,
     });
   } else {
-    publishEvent("admin:support_desk", {
+    await publishEvent("admin:support_desk", {
       type: "chat:conversation_updated",
       data: {
         conversation: updatedConversation,

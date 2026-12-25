@@ -32,6 +32,16 @@ export const initEmailService = async () => {
   return transporter;
 };
 
+/**
+ * Gmail SMTP rejects `from` addresses that don't match the authenticated user.
+ * Use the configured SMTP_USER when available; fall back to the branded
+ * address for Ethereal / dev.
+ */
+const getFromAddress = (displayName) =>
+  env.SMTP_USER
+    ? `"${displayName}" <${env.SMTP_USER}>`
+    : `"${displayName}" <no-reply@nexuscommerce.io>`;
+
 export const sendOrderReceiptEmail = async (order) => {
   if (!transporter) await initEmailService();
 
@@ -57,7 +67,7 @@ export const sendOrderReceiptEmail = async (order) => {
     .join("");
 
   const mailOptions = {
-    from: `"Nexus Commerce" <no-reply@nexuscommerce.io>`,
+    from: getFromAddress("Nexus Commerce"),
     to: order.customerEmail,
     subject: `Order Confirmed: #${order.orderNumber}`,
     html: `
@@ -84,7 +94,13 @@ export const sendOrderReceiptEmail = async (order) => {
           <strong>Shipping to:</strong><br />
           ${order.shippingAddress.recipientName}<br />
           ${order.shippingAddress.street}, ${order.shippingAddress.city}, ${order.shippingAddress.country}<br />
-          Phone: ${order.shippingAddress.phone}
+          Phone: ${order.shippingAddress?.phone || order.customerPhone || "Not provided"}
+        </div>
+        <div style="margin-top: 28px; text-align: center;">
+          <a href="${env.CLIENT_URL}/orders/${order.orderNumber}?email=${encodeURIComponent(order.customerEmail)}"
+             style="background: #0f172a; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px; display: inline-block;">
+            Track Your Order
+          </a>
         </div>
       </div>
     `,
@@ -103,7 +119,7 @@ export const sendSupportTicketEmail = async (ticket) => {
   if (!transporter) await initEmailService();
 
   const mailOptions = {
-    from: `"Nexus Support" <support@nexuscommerce.io>`,
+    from: getFromAddress("Nexus Support"),
     to: ticket.email,
     subject: `Support Ticket Received: #${ticket.ticketNumber}`,
     html: `
@@ -125,7 +141,7 @@ export const sendPasswordResetEmail = async ({ email, name, resetUrl }) => {
   if (!transporter) await initEmailService();
 
   const mailOptions = {
-    from: `"Nexus Security" <security@nexuscommerce.io>`,
+    from: getFromAddress("Nexus Security"),
     to: email,
     subject: "Reset Your Nexus Commerce Password",
     html: `
@@ -166,7 +182,7 @@ export const sendEmailVerificationEmail = async ({
   if (!transporter) await initEmailService();
 
   const mailOptions = {
-    from: `"Nexus Security" <security@nexuscommerce.io>`,
+    from: getFromAddress("Nexus Security"),
     to: email,
     subject: "Verify Your Email — Nexus Commerce",
     html: `

@@ -6,16 +6,13 @@ import { env } from "../config/env";
 const API_BASE_URL = env.VITE_API_URL || "/api/v1";
 const IS_PROD = import.meta.env.PROD || env.VITE_APP_ENV === "production";
 
-/**
- * Adaptive Real-Time Hook with Rate-Limit Backoff:
- * - Development: Socket.io
- * - Production: Server-Sent Events (EventSource) with exponential backoff
- */
 export function useRealTimeStream({
   channelType,
   id = "",
   events = {},
   enabled = true,
+  onReconnect, // optional callback invoked on SSE reconnect (Vercel gap catch-up)
+  email = "",
 }) {
   const [isConnected, setIsConnected] = useState(false);
   const [lastEvent, setLastEvent] = useState(null);
@@ -25,8 +22,13 @@ export function useRealTimeStream({
     eventsRef.current = events;
   }, [events]);
 
+  const onReconnectRef = useRef(onReconnect);
+  useEffect(() => {
+    onReconnectRef.current = onReconnect;
+  }, [onReconnect]);
+
   const isConnectedRef = useRef(false);
-  const retryCountRef = useRef(0);
+  const hasConnectedOnceRef = useRef(false);
 
   const updateConnectionState = useCallback((status) => {
     isConnectedRef.current = status;
@@ -41,11 +43,9 @@ export function useRealTimeStream({
         sessionStorage.getItem("nexus_client_instance_id") ||
         "";
     }
-
     const queryParams = new URLSearchParams();
-    if (guestSessionId) {
-      queryParams.set("guestSessionId", guestSessionId);
-    }
+    if (guestSessionId) queryParams.set("guestSessionId", guestSessionId);
+    if (email) queryParams.set("email", email);
     const queryStr = queryParams.toString() ? `?${queryParams.toString()}` : "";
 
     switch (channelType) {
@@ -60,35 +60,43 @@ export function useRealTimeStream({
       default:
         return null;
     }
-  }, [channelType, id]);
+  }, [channelType, id, email]);
 
   useEffect(() => {
     if (!enabled) return;
 
-    // 1. PRODUCTION MODE: Server-Sent Events (SSE)
+    // ⚡ PRODUCTION: Server-Sent Events (Vercel)
     if (IS_PROD) {
       const streamUrl = getStreamUrl();
       if (!streamUrl) return;
 
       let eventSource = null;
-      let reconnectTimer = null;
 
       const connectSSE = () => {
         try {
-          if (eventSource) {
-            eventSource.close();
-          }
-
+          if (eventSource) eventSource.close();
           eventSource = new EventSource(streamUrl, { withCredentials: true });
 
           eventSource.onopen = () => {
-            retryCountRef.current = 0;
             updateConnectionState(true);
           };
 
+          // Server sends `event: connected` at stream start (with `retry: 500`
+          // sent inline). EventSource auto-reconnects after the retry interval
+          // when the Vercel function hits maxDuration.
           eventSource.addEventListener("connected", () => {
-            retryCountRef.current = 0;
+            const wasReconnect = hasConnectedOnceRef.current;
+            hasConnectedOnceRef.current = true;
             updateConnectionState(true);
+
+            // Catch up on events missed during the reconnect gap
+            if (wasReconnect && onReconnectRef.current) {
+              try {
+                onReconnectRef.current();
+              } catch (err) {
+                console.error("onReconnect callback error:", err);
+              }
+            }
           });
 
           Object.keys(eventsRef.current).forEach((eventName) => {
@@ -100,7 +108,6 @@ export function useRealTimeStream({
                   data: parsed,
                   timestamp: Date.now(),
                 });
-
                 const handler = eventsRef.current[eventName];
                 if (handler) handler(parsed);
               } catch (err) {
@@ -114,21 +121,10 @@ export function useRealTimeStream({
 
           eventSource.onerror = () => {
             updateConnectionState(false);
-            if (eventSource) eventSource.close();
-
-            // Exponential backoff with jitter to recover smoothly from 429 rate limit cooldowns
-            retryCountRef.current += 1;
-            const backoffMs = Math.min(
-              15000,
-              Math.pow(2, Math.min(retryCountRef.current, 4)) * 1000 +
-                Math.random() * 1000,
-            );
-
-            reconnectTimer = setTimeout(() => {
-              if (document.visibilityState === "visible") {
-                connectSSE();
-              }
-            }, backoffMs);
+            // ⚡ DO NOT call eventSource.close() — that stops auto-reconnect.
+            // ⚡ DO NOT manually reconnect — EventSource uses the server's
+            // `retry:` value (500ms) to reconnect after the Vercel function
+            // maxDuration closes the stream.
           };
         } catch (err) {
           console.error("SSE connection creation failed:", err);
@@ -137,35 +133,31 @@ export function useRealTimeStream({
 
       connectSSE();
 
-      const handleVisibilityChange = () => {
-        if (document.visibilityState === "visible" && !isConnectedRef.current) {
-          connectSSE();
-        }
-      };
-
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-
       return () => {
-        document.removeEventListener(
-          "visibilitychange",
-          handleVisibilityChange,
-        );
-        if (reconnectTimer) clearTimeout(reconnectTimer);
         if (eventSource) eventSource.close();
         updateConnectionState(false);
+        hasConnectedOnceRef.current = false;
       };
     }
 
-    // 2. LOCALHOST DEV MODE: Socket.io
+    // ⚡ DEVELOPMENT: Socket.IO
     const socket = getSocket();
     if (!socket.connected) socket.connect();
 
     const onConnect = () => {
       updateConnectionState(true);
-
       if (channelType === "admin") socket.emit("admin:join_order_stream");
-      if (channelType === "order" && id)
-        socket.emit("order:subscribe_tracking", { orderId: id });
+      if (channelType === "order" && id) {
+        const guestSessionId =
+          typeof window !== "undefined"
+            ? localStorage.getItem("nexus_guest_session_id") || ""
+            : "";
+        socket.emit("order:subscribe_tracking", {
+          orderId: id,
+          guestSessionId,
+          email,
+        });
+      }
       if (channelType === "product" && id)
         socket.emit("product:subscribe_stock", { productId: id });
       if (channelType === "chat" && id)
@@ -192,11 +184,12 @@ export function useRealTimeStream({
         socket.emit("order:unsubscribe_tracking", { orderId: id });
       if (channelType === "product" && id)
         socket.emit("product:unsubscribe_stock", { productId: id });
+      if (channelType === "chat" && id)
+        socket.emit("chat:leave", { conversationId: id });
 
       Object.keys(eventsRef.current).forEach((eventName) => {
         socket.off(eventName);
       });
-
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
       updateConnectionState(false);

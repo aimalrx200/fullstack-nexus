@@ -117,8 +117,8 @@ export const transitionOrderStatus = async ({
 
   await order.save();
 
-  // ⚡ 6. Broadcast BOTH fulfillmentStatus and paymentStatus to all real-time streams
-  broadcastOrderStatusUpdate(
+  // Await broadcast so the Lambda does not freeze before Redis publish flushes
+  await broadcastOrderStatusUpdate(
     order._id,
     targetStatus,
     order.timeline,

@@ -172,6 +172,7 @@ export const createOrder = asyncHandler(async (req, res) => {
   const order = await Order.create({
     orderNumber,
     userId: userId || null,
+    guestSessionId: !userId ? guestSessionId || null : null,
     cartId: cart._id,
     customerEmail: customerEmail.toLowerCase().trim(),
     customerPhone,
@@ -242,8 +243,8 @@ export const createOrder = asyncHandler(async (req, res) => {
     idempotencyKey,
   });
 
-  // Emit live order to merchant radar stream
-  broadcastNewOrder(order);
+  // Emit live order to merchant radar stream — AWAIT so Lambda doesn't freeze
+  await broadcastNewOrder(order);
 
   // Enqueue email receipt in background
   await enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, order);
@@ -288,17 +289,24 @@ export const getOrderById = asyncHandler(async (req, res) => {
     req.user &&
     order.userId &&
     (req.user._id || req.user.id) === order.userId.toString();
-  const isGuestVerified =
+  // ⚡ Guest access: session-id match (same-browser) OR email match (receipt link)
+  const reqGuestId =
+    req.headers["x-guest-session-id"] || req.query.guestSessionId || "";
+  const isGuestSessionMatch =
+    !order.userId &&
+    reqGuestId &&
+    order.guestSessionId &&
+    order.guestSessionId === reqGuestId;
+  const isGuestEmailMatch =
     !order.userId &&
     queryEmail &&
     queryEmail === order.customerEmail.toLowerCase();
-  const isGuestDirectLookup = !order.userId;
 
   if (
     !isStaff &&
     !isRegisteredOwner &&
-    !isGuestVerified &&
-    !isGuestDirectLookup
+    !isGuestSessionMatch &&
+    !isGuestEmailMatch
   ) {
     return res
       .status(403)
