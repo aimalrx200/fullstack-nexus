@@ -81,7 +81,7 @@ export function ProductCard({ product }) {
         <div className="absolute top-3 right-3 z-20">
           <StockTicker
             productId={product._id}
-            initialStock={activeVariant?.stock ?? 10}
+            initialStock={variants.reduce((s, v) => s + (v.stock || 0), 0)}
             lowStockThreshold={activeVariant?.lowStockThreshold ?? 5}
           />
         </div>
