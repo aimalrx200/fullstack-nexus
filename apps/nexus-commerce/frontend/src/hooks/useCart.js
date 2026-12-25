@@ -1,6 +1,6 @@
 // apps/nexus-commerce/frontend/src/hooks/useCart.js
 
-import { useEffect, useCallback, useMemo } from "react";
+import { useEffect, useCallback, useMemo, useRef } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./useAuth";
@@ -37,9 +37,15 @@ const EMPTY_CART_RESPONSE = {
   },
 };
 
-// Module-level singleton: Guarantees only ONE merge request is ever in-flight
-// across all simultaneously mounted components (Navbar, Drawer, 8+ ProductCards)
-let activeMergePromise = null;
+/**
+ * Per-user in-flight merge tracker.
+ * Keyed by userId so different users in the same tab don't collide
+ * (e.g. sequential demo login flows), while the SAME user's concurrent
+ * `useCart` instances all share a single in-flight promise.
+ */
+const mergeInFlightByUser = new Map();
+
+const MERGE_COOLDOWN_MS = 5000;
 
 export function useCart() {
   const dispatch = useDispatch();
@@ -54,13 +60,21 @@ export function useCart() {
   const isCartDrawerOpen = useSelector(selectIsCartDrawerOpen);
   const displayTotal = useSelector(selectActiveCartDisplayTotal);
 
+  const userId = user?._id || user?.id;
+
   const cartQueryKey = useMemo(
-    () => [
-      ...queryKeys.cart.current(),
-      isAuthenticated ? user?._id || user?.id : "guest",
-    ],
-    [isAuthenticated, user?._id, user?.id],
+    () => [...queryKeys.cart.current(), isAuthenticated ? userId : "guest"],
+    [isAuthenticated, userId],
   );
+
+  // ⚡ Ref to keep cartQueryKey fresh inside the merge effect WITHOUT listing
+  // cartQueryKey as a dependency — otherwise the effect re-fires every time
+  // user._id changes (initial fetch → enrichment), which is one root cause of
+  // the 8-merge storm.
+  const cartQueryKeyRef = useRef(cartQueryKey);
+  useEffect(() => {
+    cartQueryKeyRef.current = cartQueryKey;
+  }, [cartQueryKey]);
 
   // Sync Cart with Backend
   const {
@@ -81,31 +95,51 @@ export function useCart() {
     }
   }, [cartQueryData, dispatch]);
 
-  // AUTO-MERGE GUEST CART ON LOGIN (Deduplicated Singleton)
+  // ⚡ AUTO-MERGE GUEST CART ON LOGIN — deduplicated per-user
   useEffect(() => {
     if (!isAuthenticated || !isInitialized) return;
+
+    // Wait until userId is fully resolved. Earlier code used `isAuthenticated`
+    // alone as the gate — but user._id can be transiently undefined right after
+    // login, causing re-fires when it resolves.
+    if (!userId) return;
 
     const guestSessionId = localStorage.getItem("nexus_guest_session_id");
     if (!guestSessionId) return;
 
-    if (!activeMergePromise) {
-      activeMergePromise = cartApi
-        .mergeGuestCart(guestSessionId)
-        .then((data) => {
-          localStorage.removeItem("nexus_guest_session_id");
-          dispatch(setCartState(data));
-          queryClient.setQueryData(cartQueryKey, data);
-          queryClient.invalidateQueries({ queryKey: queryKeys.cart.current() });
-          return data;
-        })
-        .catch((err) => {
-          console.error("Cart auto-merge error:", err);
-        })
-        .finally(() => {
-          activeMergePromise = null;
-        });
-    }
-  }, [isAuthenticated, isInitialized, cartQueryKey, dispatch, queryClient]);
+    // Belt-and-suspenders: short cooldown via localStorage.
+    // Prevents tight retry loops if the effect re-fires with stale state
+    // (e.g. React StrictMode, user object rehydration).
+    const lastMergedAt = Number(
+      localStorage.getItem("nexus_cart_merged_at") || 0,
+    );
+    if (Date.now() - lastMergedAt < MERGE_COOLDOWN_MS) return;
+
+    // Per-user in-flight guard
+    if (mergeInFlightByUser.has(userId)) return;
+
+    const promise = cartApi
+      .mergeGuestCart(guestSessionId)
+      .then((data) => {
+        localStorage.removeItem("nexus_guest_session_id");
+        localStorage.setItem("nexus_cart_merged_at", String(Date.now()));
+        dispatch(setCartState(data));
+        queryClient.setQueryData(cartQueryKeyRef.current, data);
+        queryClient.invalidateQueries({ queryKey: queryKeys.cart.current() });
+        return data;
+      })
+      .catch((err) => {
+        console.error("Cart auto-merge error:", err);
+        // Also set cooldown on failure — prevents rapid retry storms if the
+        // API is persistently erroring (e.g. 401 from stale cookie)
+        localStorage.setItem("nexus_cart_merged_at", String(Date.now()));
+      })
+      .finally(() => {
+        mergeInFlightByUser.delete(userId);
+      });
+
+    mergeInFlightByUser.set(userId, promise);
+  }, [isAuthenticated, isInitialized, userId, dispatch, queryClient]);
 
   const addToCartMutation = useMutation({
     mutationFn: cartApi.addToCart,

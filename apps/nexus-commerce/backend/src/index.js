@@ -1,3 +1,4 @@
+// apps/nexus-commerce/backend/src/index.js
 import http from "http";
 import mongoose from "mongoose";
 import app from "./app.js";
@@ -21,8 +22,26 @@ const server = http.createServer(app);
 // Initialize WebSockets attached to the HTTP server
 const io = initWebSocketServer(server);
 
-// Boot sequence
-Promise.all([connectDB(), initEmailService()])
+// =============================================================================
+// BOOT SEQUENCE
+// =============================================================================
+// MongoDB is a hard dependency — if it fails, the server must not start.
+// Email is a soft dependency — a network hiccup reaching api.nodemailer.com
+// (Ethereal test account) or Gmail SMTP must NOT kill the whole process.
+//
+// Two layers of defense:
+//   1. emailService.js wraps createTestAccount() in try/catch (returns null on fail)
+//   2. This .catch() prevents even an unexpected emailService throw from crashing
+//      boot — background jobs will retry email init lazily when a send* runs
+Promise.all([
+  connectDB(),
+  initEmailService().catch((err) => {
+    logger.warn({
+      msg: "Email service initialization failed — backend continues without email",
+      error: err.message,
+    });
+  }),
+])
   .then(() => {
     // 1. Start the self-healing inventory reconciliation worker (every 5 mins)
     startInventoryReconciliationWorker(300000);
@@ -39,6 +58,7 @@ Promise.all([connectDB(), initEmailService()])
     });
   })
   .catch((err) => {
+    // Only genuine bootstrap failures (MongoDB refused, etc.) reach here
     logger.fatal({ msg: "Server bootstrap failed", error: err.message });
     process.exit(1);
   });

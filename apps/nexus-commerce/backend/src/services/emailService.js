@@ -1,3 +1,4 @@
+// apps/nexus-commerce/backend/src/services/emailService.js
 import nodemailer from "nodemailer";
 import env from "#config/env.js";
 import { logger } from "#config/logger.js";
@@ -16,17 +17,34 @@ export const initEmailService = async () => {
       secure: env.SMTP_SECURE,
       auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
     });
-  } else {
-    const testAccount = await nodemailer.createTestAccount();
-    transporter = nodemailer.createTransport({
-      host: "smtp.ethereal.email",
-      port: 587,
-      secure: false,
-      auth: { user: testAccount.user, pass: testAccount.pass },
-    });
     logger.info({
-      msg: "📧 Virtual Ethereal SMTP transporter initialized for commerce sandbox",
+      msg: "📧 SMTP transporter initialized",
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT,
     });
+  } else {
+    // ⚡ Try/catch — a transient network failure (ECONNREFUSED, DNS blip,
+    // Hetzner rate-limit, etc.) must NOT crash the whole boot. Email is a
+    // non-critical dependency; without it the server still runs, and the
+    // first send* call will retry initEmailService() lazily.
+    try {
+      const testAccount = await nodemailer.createTestAccount();
+      transporter = nodemailer.createTransport({
+        host: "smtp.ethereal.email",
+        port: 587,
+        secure: false,
+        auth: { user: testAccount.user, pass: testAccount.pass },
+      });
+      logger.info({
+        msg: "📧 Virtual Ethereal SMTP transporter initialized for commerce sandbox",
+      });
+    } catch (err) {
+      logger.warn({
+        msg: "📧 Ethereal test account creation failed — emails disabled in dev",
+        error: err.message,
+      });
+      transporter = null;
+    }
   }
 
   return transporter;
