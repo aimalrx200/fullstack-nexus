@@ -1,6 +1,7 @@
 // apps/nexus-commerce/backend/src/controllers/products/product.controller.js
 
 import { randomBytes } from "node:crypto";
+import mongoose from "mongoose";
 import { Product, Variant } from "#models/index.js";
 import { asyncHandler } from "#utils/asyncHandler.js";
 import { uploadImage } from "#services/imageService.js";
@@ -16,7 +17,7 @@ export const getProducts = asyncHandler(async (req, res) => {
     search,
     minPrice,
     maxPrice,
-    isFeatured, // 👈 Added
+    isFeatured,
     sort,
     page = 1,
     limit = 12,
@@ -28,7 +29,6 @@ export const getProducts = asyncHandler(async (req, res) => {
     matchStage.category = category;
   }
 
-  // 👈 Matches featured hero products
   if (isFeatured === "true" || isFeatured === true) {
     matchStage.isFeatured = true;
   }
@@ -85,12 +85,26 @@ export const getProducts = asyncHandler(async (req, res) => {
 });
 
 /**
- * Public Product Detail by Slug (with Variants)
+ * Public Product Detail — accepts BOTH slug and ObjectId
  * GET /api/v1/products/:slug
+ *
+ * ⚡ StockTicker polls /products/:productId (ObjectId). Earlier this route
+ * was slug-only — every StockTicker poll 404'd. Now it accepts both.
+ *
+ * Also attaches `aggregatedStock` + `variants` on the product object so
+ * StockTicker can read `product.aggregatedStock` directly (its primary
+ * resolution path) and `product.variants.reduce(...)` as fallback.
  */
 export const getProductBySlug = asyncHandler(async (req, res) => {
   const { slug } = req.params;
-  const product = await Product.findOne({ slug, isArchived: false });
+
+  // Accept an ObjectId in the :slug position (e.g., /products/6b27eb60...)
+  const isObjectId = mongoose.Types.ObjectId.isValid(slug);
+
+  const product = await Product.findOne({
+    ...(isObjectId ? { _id: slug } : { slug }),
+    isArchived: false,
+  });
 
   if (!product) {
     return res
@@ -102,10 +116,20 @@ export const getProductBySlug = asyncHandler(async (req, res) => {
     priceOverrideUSD: 1,
   });
 
+  const aggregatedStock = variants.reduce(
+    (sum, v) => sum + (typeof v.stock === "number" ? v.stock : 0),
+    0,
+  );
+
+  const productObj = product.toObject();
+  productObj.aggregatedStock = aggregatedStock;
+  productObj.variants = variants;
+
   return res.status(200).json({
     success: true,
-    product,
+    product: productObj,
     variants,
+    aggregatedStock,
   });
 });
 
@@ -123,7 +147,21 @@ export const getProductById = asyncHandler(async (req, res) => {
   }
 
   const variants = await Variant.find({ productId: product._id });
-  return res.status(200).json({ success: true, product, variants });
+  const aggregatedStock = variants.reduce(
+    (sum, v) => sum + (typeof v.stock === "number" ? v.stock : 0),
+    0,
+  );
+
+  const productObj = product.toObject();
+  productObj.aggregatedStock = aggregatedStock;
+  productObj.variants = variants;
+
+  return res.status(200).json({
+    success: true,
+    product: productObj,
+    variants,
+    aggregatedStock,
+  });
 });
 
 /**
