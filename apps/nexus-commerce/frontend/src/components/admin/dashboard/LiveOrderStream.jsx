@@ -1,9 +1,28 @@
+// apps/nexus-commerce/frontend/src/components/admin/dashboard/LiveOrderStream.jsx
+
 import React from "react";
 import { format } from "date-fns";
 import { Bell, BellOff, ShoppingBag, Sparkles, Trash2 } from "lucide-react";
 import { useAdminOrderStream } from "../../../hooks/useAdminOrderStream";
-import { useCurrency } from "../../../hooks/useCurrency";
 import { Badge } from "../../common/Badge";
+
+/**
+ * Format an order's total in the ORDER'S OWN currency — not the admin's
+ * display preference. The radar card is showing "what the customer paid",
+ * so if they paid in PKR we show ₨, if USD we show $.
+ *
+ * The previous code called formatPrice(order.total, order.total) which
+ * treated a PKR amount as USD whenever the admin's display was USD mode.
+ */
+const formatOrderTotal = (order) => {
+  const amount = Number(order?.total) || 0;
+  const currencyCode = String(order?.currency || "USD").toUpperCase();
+
+  if (currencyCode === "PKR") {
+    return `₨ ${amount.toLocaleString("en-PK", { maximumFractionDigits: 0 })}`;
+  }
+  return `$${amount.toFixed(2)}`;
+};
 
 export function LiveOrderStream() {
   const {
@@ -14,7 +33,22 @@ export function LiveOrderStream() {
     clearStream,
   } = useAdminOrderStream();
 
-  const { formatPrice } = useCurrency();
+  // ⚡ Defense-in-depth dedupe: the SSE backend can occasionally deliver the
+  // same `order:new` event twice on the same Lambda instance (localBus
+  // emit + Redis pub/sub echo — see pubSubService.js). The reducer
+  // (adminStreamSlice.js) has the primary dedupe, but this filter guarantees
+  // the UI never shows two cards for the same order even if the reducer is
+  // bypassed or reverted.
+  const uniqueOrders = React.useMemo(() => {
+    const seen = new Set();
+    return liveOrders.filter((o) => {
+      const id = o?.orderId;
+      if (!id) return true; // keep entries without an id (rare)
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  }, [liveOrders]);
 
   return (
     <div className="p-5 rounded-2xl bg-surface-card border border-border-main space-y-4">
@@ -63,7 +97,7 @@ export function LiveOrderStream() {
           </button>
 
           {/* Clear Feed */}
-          {liveOrders.length > 0 && (
+          {uniqueOrders.length > 0 && (
             <button
               type="button"
               onClick={clearStream}
@@ -80,7 +114,7 @@ export function LiveOrderStream() {
 
       {/* Live Order Card Feed */}
       <div className="space-y-2.5 max-h-96 overflow-y-auto custom-scrollbar">
-        {liveOrders.length === 0 ? (
+        {uniqueOrders.length === 0 ? (
           <div className="py-12 text-center text-xs text-text-muted space-y-2">
             <ShoppingBag className="w-8 h-8 mx-auto text-text-faint stroke-[1.5]" />
             <p className="font-mono">
@@ -88,7 +122,7 @@ export function LiveOrderStream() {
             </p>
           </div>
         ) : (
-          liveOrders.map((order, idx) => (
+          uniqueOrders.map((order, idx) => (
             <div
               key={order.orderId || idx}
               className="p-3.5 rounded-xl bg-surface-elevated border border-border-subtle hover:border-brand-primary/30 transition-all flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2"
@@ -111,7 +145,7 @@ export function LiveOrderStream() {
 
               <div className="text-right shrink-0 space-y-0.5">
                 <span className="font-mono font-bold text-xs text-brand-primary block">
-                  {formatPrice(order.total, order.total)}
+                  {formatOrderTotal(order)}
                 </span>
                 <span className="text-[9px] font-mono px-1.5 py-0.5 rounded-md bg-surface-card border border-border-subtle uppercase text-text-muted">
                   {order.paymentMethod}

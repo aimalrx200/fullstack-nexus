@@ -1,3 +1,5 @@
+// apps/nexus-commerce/backend/src/services/pubSubService.js
+
 import { EventEmitter } from "events";
 import { redisClient } from "#config/redis.js";
 import { logger } from "#config/logger.js";
@@ -76,24 +78,30 @@ initRedisSubscriber();
 export const publishEvent = async (channel, data) => {
   const payloadString = JSON.stringify(data);
 
-  localBus.emit(channel, data);
-
+  // ⚡ Prefer Redis. When Redis is alive, the publish echoes back to our
+  // own subClient (on the same instance) — so callbacks fire exactly once.
+  // Previously we also did localBus.emit() which caused double-delivery.
   if (redisClient) {
     try {
       await redisClient.publish(channel, payloadString);
+      return;
     } catch (err) {
       logger.warn({
-        msg: "Redis publish failed, message handled locally",
+        msg: "Redis publish failed, falling back to local bus",
         error: err.message,
         channel,
       });
     }
   }
+
+  // Fallback: emit to in-memory bus (Redis unavailable)
+  localBus.emit(channel, data);
 };
 
 export const subscribeToChannel = (channel, callback) => {
-  localBus.on(channel, callback);
-
+  // ⚡ Register on Redis only when subClient is available. The Redis echo
+  // from publishEvent() fires the callback — no need for a localBus parallel
+  // path (which was causing double-delivery on the same instance).
   if (subClient) {
     if (!activeSubscriptions.has(channel)) {
       activeSubscriptions.set(channel, new Set());
@@ -106,11 +114,12 @@ export const subscribeToChannel = (channel, callback) => {
       });
     }
     activeSubscriptions.get(channel).add(callback);
+  } else {
+    // Redis unavailable → fall back to local bus
+    localBus.on(channel, callback);
   }
 
   return () => {
-    localBus.off(channel, callback);
-
     if (subClient && activeSubscriptions.has(channel)) {
       const set = activeSubscriptions.get(channel);
       set.delete(callback);
@@ -118,6 +127,8 @@ export const subscribeToChannel = (channel, callback) => {
         activeSubscriptions.delete(channel);
         subClient.unsubscribe(channel).catch(() => {});
       }
+    } else {
+      localBus.off(channel, callback);
     }
   };
 };
