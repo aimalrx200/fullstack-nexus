@@ -2,6 +2,7 @@
 import { WS_CHANNELS } from "#websockets/wsChannels.js";
 import { subscribeToChannel } from "#services/pubSubService.js";
 import { Order, Conversation } from "#models/index.js";
+import { redisClient, isRedisAlive } from "#config/redis.js";
 import { logger } from "#config/logger.js";
 
 const initSSEStream = (req, res, channelName, onCleanup) => {
@@ -34,7 +35,7 @@ const initSSEStream = (req, res, channelName, onCleanup) => {
 
   // ⚡ CRITICAL FOR VERCEL: Vercel function maxDuration ends the stream
   // (10s on Hobby, 60s on Pro). Browsers auto-reconnect using this `retry`
-  // value. 500ms keeps reconnect gaps short on Hobby.
+  // value. 500ms keeps reconnect gaps short.
   safeWrite("retry: 500\n\n");
   safeWrite(
     `event: connected\ndata: ${JSON.stringify({
@@ -72,7 +73,10 @@ const initSSEStream = (req, res, channelName, onCleanup) => {
         // Stream already ended
       }
     }
-    logger.debug({ msg: "SSE connection cleanly closed", channel: channelName });
+    logger.debug({
+      msg: "SSE connection cleanly closed",
+      channel: channelName,
+    });
   };
 
   req.on("close", cleanup);
@@ -179,11 +183,51 @@ export const streamOrderTracking = async (req, res) => {
 
 export const streamProductStock = async (req, res) => {
   const { productId } = req.params;
+
+  // ⚡ Per-IP concurrent connection cap (defensive).
+  // StockTicker now polls GET /api/v1/products/:id — this stream gets zero
+  // traffic from our frontend. The cap only defends against direct abuse.
+  const ip =
+    req.headers["x-forwarded-for"]?.split(",")[0].trim() || req.ip || "unknown";
+  const connKey = `sse:conn:products:${ip}`;
+  let connTracked = false;
+
+  if (isRedisAlive() && redisClient) {
+    try {
+      const count = await redisClient.incr(connKey);
+      await redisClient.expire(connKey, 90); // 90s TTL — longer than maxDuration 60s
+      if (count > 20) {
+        // Undo the increment so we don't penalize legitimate retries after a burst
+        await redisClient.decr(connKey);
+        logger.warn({
+          msg: "SSE product stream connection cap exceeded",
+          ip,
+          count,
+        });
+        return res.status(429).json({
+          success: false,
+          message:
+            "Too many concurrent stock streams. Use GET /api/v1/products/:id for stock data.",
+        });
+      }
+      connTracked = true;
+    } catch (err) {
+      // Fail open — allow the connection if Redis is unavailable
+      logger.warn({
+        msg: "SSE connection throttle error — allowing request",
+        error: err.message,
+      });
+    }
+  }
+
   const channel = `${WS_CHANNELS.STOCK_ROOM_PREFIX}${productId}`;
   let unsubscribe = null;
 
   const { safeWrite } = initSSEStream(req, res, channel, () => {
     if (unsubscribe) unsubscribe();
+    if (connTracked && isRedisAlive() && redisClient) {
+      redisClient.decr(connKey).catch(() => {});
+    }
   });
 
   unsubscribe = subscribeToChannel(channel, (event) => {

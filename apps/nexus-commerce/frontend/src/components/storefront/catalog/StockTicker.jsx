@@ -1,22 +1,47 @@
-import React, { useState } from "react";
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Radio } from "lucide-react";
-import { useProductStockStream } from "../../../hooks/useRealTimeSubsystems";
+import apiClient from "../../../lib/api/client";
 
 export function StockTicker({
   productId,
   initialStock = 0,
   lowStockThreshold = 5,
 }) {
-  const [stock, setStock] = useState(initialStock);
-
-  // Bind live stock ticker via Server-Sent Events / Socket.io
-  useProductStockStream(productId, {
-    onStockUpdate: (data) => {
-      if (typeof data.newStock === "number") {
-        setStock(data.newStock);
-      }
+  // Poll product stock every 30s — no SSE connection, no Lambda compute while idle
+  const { data } = useQuery({
+    queryKey: ["product-stock", productId],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/products/${productId}`);
+      return data;
     },
+    enabled: Boolean(productId),
+    refetchInterval: 30000, // 30s cadence
+    refetchIntervalInBackground: false, // pause polling when tab hidden
+    refetchOnWindowFocus: true, // instant refresh on tab focus
+    staleTime: 25000,
+    retry: 1,
   });
+
+  // Resolve stock defensively — API response shape can vary
+  const product = data?.product ?? data;
+  let stock = initialStock;
+
+  if (product) {
+    if (typeof product.aggregatedStock === "number") {
+      // Best case — backend returns total aggregated stock
+      stock = product.aggregatedStock;
+    } else if (Array.isArray(product.variants) && product.variants.length > 0) {
+      // Sum variant stocks (fixes the variant-vs-product mismatch the old SSE had)
+      stock = product.variants.reduce(
+        (sum, v) => sum + (typeof v.stock === "number" ? v.stock : 0),
+        0,
+      );
+    } else if (typeof product.stock === "number") {
+      // Fallback — product-level stock field
+      stock = product.stock;
+    }
+  }
 
   if (stock <= 0) {
     return (

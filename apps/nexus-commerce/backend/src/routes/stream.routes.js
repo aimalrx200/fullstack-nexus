@@ -46,7 +46,7 @@ router.get(
 router.get("/orders/:orderId", optionalAuth, streamOrderTracking);
 
 // 3. Public Flash-Sale Stock Stream (Open to all shoppers)
-router.get("/products/:productId", streamProductStock);
+router.get("/products/:productId", optionalAuth, streamProductStock);
 
 // 4. Live Chat Message Stream (Supports Guest + Auth)
 router.get("/chat/:conversationId", optionalAuth, streamChat);
