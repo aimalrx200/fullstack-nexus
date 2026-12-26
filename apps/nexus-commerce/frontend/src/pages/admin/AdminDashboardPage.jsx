@@ -22,6 +22,9 @@ export function AdminDashboardPage() {
     queryKey: queryKeys.admin.orders({ limit: 5 }),
     queryFn: () => adminApi.getAllOrders({ limit: 5 }),
     placeholderData: keepPreviousData,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
 
   const isInitialLoading = isLoadingAnalytics || isLoadingOrders;
