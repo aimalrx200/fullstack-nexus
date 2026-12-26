@@ -13,11 +13,8 @@ import { supportApi } from "../lib/api/supportApi";
 import { queryKeys } from "../lib/api/queryKeys";
 import { useChatStream } from "./useRealTimeSubsystems";
 import { useAuth } from "./useAuth";
-import { getSocket } from "../services/socketClient";
 import { playMessageAlert } from "../services/soundEffects";
 import { toast } from "sonner";
-
-const IS_PROD = import.meta.env.PROD;
 
 export function useSupportChat() {
   const dispatch = useDispatch();
@@ -153,21 +150,10 @@ export function useSupportChat() {
     (typingState) => {
       if (!activeConversationId) return;
 
-      // ⚡ Prod = SSE via REST; Dev = Socket.IO. Never both.
-      if (IS_PROD) {
-        supportApi.emitTyping({
-          conversationId: activeConversationId,
-          isTyping: typingState,
-        });
-      } else {
-        const socket = getSocket();
-        if (socket && socket.connected) {
-          socket.emit("chat:typing", {
-            conversationId: activeConversationId,
-            isTyping: typingState,
-          });
-        }
-      }
+      supportApi.emitTyping({
+        conversationId: activeConversationId,
+        isTyping: typingState,
+      });
 
       if (typingTimeoutRef.current) {
         clearTimeout(typingTimeoutRef.current);
@@ -175,20 +161,10 @@ export function useSupportChat() {
 
       if (typingState) {
         typingTimeoutRef.current = setTimeout(() => {
-          if (IS_PROD) {
-            supportApi.emitTyping({
-              conversationId: activeConversationId,
-              isTyping: false,
-            });
-          } else {
-            const socket = getSocket();
-            if (socket && socket.connected) {
-              socket.emit("chat:typing", {
-                conversationId: activeConversationId,
-                isTyping: false,
-              });
-            }
-          }
+          supportApi.emitTyping({
+            conversationId: activeConversationId,
+            isTyping: false,
+          });
         }, 2500);
       }
     },
