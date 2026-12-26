@@ -24,6 +24,9 @@ export function OrderFulfillmentPage() {
     queryKey: queryKeys.admin.orders(),
     queryFn: () => adminApi.getAllOrders(),
     placeholderData: keepPreviousData,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
 
   const showSkeleton = isLoading && !data;

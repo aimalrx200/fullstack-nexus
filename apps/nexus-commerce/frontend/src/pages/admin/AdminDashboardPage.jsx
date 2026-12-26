@@ -16,6 +16,9 @@ export function AdminDashboardPage() {
     queryKey: queryKeys.admin.analytics(),
     queryFn: () => adminApi.getDashboardAnalytics(),
     placeholderData: keepPreviousData,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
 
   const { data: ordersData, isLoading: isLoadingOrders } = useQuery({

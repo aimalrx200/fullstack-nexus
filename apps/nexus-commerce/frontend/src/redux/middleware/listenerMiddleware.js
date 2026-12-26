@@ -50,14 +50,14 @@ listenerMiddleware.startListening({
 });
 
 // 3. Audio Chimes & Sound Effects
-listenerMiddleware.startListening({
-  actionCreator: pushLiveOrder,
-  effect: (_action, listenerApi) => {
-    if (listenerApi.getState().adminStream.soundAlertsEnabled) {
-      playOrderChime();
-    }
-  },
-});
+// listenerMiddleware.startListening({
+//   actionCreator: pushLiveOrder,
+//   effect: (_action, listenerApi) => {
+//     if (listenerApi.getState().adminStream.soundAlertsEnabled) {
+//       playOrderChime();
+//     }
+//   },
+// });
 
 listenerMiddleware.startListening({
   actionCreator: appendChatMessage,
