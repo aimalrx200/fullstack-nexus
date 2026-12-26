@@ -101,9 +101,6 @@ export function useAuth() {
         triggerGuestCartMerge();
       }
     } else if (isError) {
-      if (user) {
-        dispatch(clearCredentials());
-      }
       dispatch(setInitialized());
     } else if (!isLoading) {
       dispatch(setInitialized());
