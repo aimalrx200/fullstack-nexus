@@ -5,60 +5,37 @@ import { useSelector, useDispatch } from "react-redux";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./useAuth";
 import {
-  setCartState,
   openCartDrawer,
   closeCartDrawer,
   toggleCartDrawer,
-  clearCartState,
-} from "../redux/slices/cartSlice";
-import {
-  selectCartItems,
-  selectCartItemCount,
-  selectCartTotals,
-  selectAppliedCoupon,
-  selectIsCartDrawerOpen,
-  selectActiveCartDisplayTotal,
-} from "../redux/selectors/cartSelectors";
+} from "../redux/slices/uiSlice";
 import { cartApi } from "../lib/api/cartApi";
 import { queryKeys } from "../lib/api/queryKeys";
 import { toast } from "sonner";
 
+const EMPTY_TOTALS = {
+  subtotalUSD: 0,
+  subtotalPKR: 0,
+  discountUSD: 0,
+  discountPKR: 0,
+  totalUSD: 0,
+  totalPKR: 0,
+  itemCount: 0,
+};
+
 const EMPTY_CART_RESPONSE = {
   success: true,
   cart: { _id: null, items: [] },
-  totals: {
-    subtotalUSD: 0,
-    subtotalPKR: 0,
-    discountUSD: 0,
-    discountPKR: 0,
-    totalUSD: 0,
-    totalPKR: 0,
-    itemCount: 0,
-  },
+  totals: EMPTY_TOTALS,
 };
-
-/**
- * Per-user in-flight merge tracker.
- * Keyed by userId so different users in the same tab don't collide
- * (e.g. sequential demo login flows), while the SAME user's concurrent
- * `useCart` instances all share a single in-flight promise.
- */
-const mergeInFlightByUser = new Map();
-
-const MERGE_COOLDOWN_MS = 5000;
 
 export function useCart() {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
   const { user, isAuthenticated, isInitialized } = useAuth();
 
-  const cartId = useSelector((state) => state.cart.cartId);
-  const items = useSelector(selectCartItems);
-  const itemCount = useSelector(selectCartItemCount);
-  const totals = useSelector(selectCartTotals);
-  const appliedCoupon = useSelector(selectAppliedCoupon);
-  const isCartDrawerOpen = useSelector(selectIsCartDrawerOpen);
-  const displayTotal = useSelector(selectActiveCartDisplayTotal);
+  const isCartDrawerOpen = useSelector((s) => s.ui.isCartDrawerOpen);
+  const activeCurrency = useSelector((s) => s.currency.activeCurrency);
 
   const userId = user?._id || user?.id;
 
@@ -67,85 +44,65 @@ export function useCart() {
     [isAuthenticated, userId],
   );
 
-  // ⚡ Ref to keep cartQueryKey fresh inside the merge effect WITHOUT listing
-  // cartQueryKey as a dependency — otherwise the effect re-fires every time
-  // user._id changes (initial fetch → enrichment), which is one root cause of
-  // the 8-merge storm.
-  const cartQueryKeyRef = useRef(cartQueryKey);
-  useEffect(() => {
-    cartQueryKeyRef.current = cartQueryKey;
-  }, [cartQueryKey]);
-
-  // Sync Cart with Backend
   const {
     isLoading: isCartLoading,
     isFetching: isCartFetching,
-    data: cartQueryData,
+    data,
   } = useQuery({
     queryKey: cartQueryKey,
-    queryFn: () => cartApi.getCart(),
+    queryFn: cartApi.getCart,
     enabled: isInitialized,
-    staleTime: 1000 * 60 * 2,
+    staleTime: 120000,
   });
 
-  // Keep Redux in sync with React Query
+  const mergedForUserRef = useRef(null);
+  const hasMergedRef = useRef(false);
+
   useEffect(() => {
-    if (cartQueryData) {
-      dispatch(setCartState(cartQueryData));
-    }
-  }, [cartQueryData, dispatch]);
+    if (!isAuthenticated || !isInitialized || !userId) return;
+    if (hasMergedRef.current && mergedForUserRef.current === userId) return;
 
-  // ⚡ AUTO-MERGE GUEST CART ON LOGIN — deduplicated per-user
-  useEffect(() => {
-    if (!isAuthenticated || !isInitialized) return;
+    const guestId = localStorage.getItem("nexus_guest_session_id");
+    if (!guestId) return;
 
-    // Wait until userId is fully resolved. Earlier code used `isAuthenticated`
-    // alone as the gate — but user._id can be transiently undefined right after
-    // login, causing re-fires when it resolves.
-    if (!userId) return;
+    hasMergedRef.current = true;
+    mergedForUserRef.current = userId;
 
-    const guestSessionId = localStorage.getItem("nexus_guest_session_id");
-    if (!guestSessionId) return;
-
-    // Belt-and-suspenders: short cooldown via localStorage.
-    // Prevents tight retry loops if the effect re-fires with stale state
-    // (e.g. React StrictMode, user object rehydration).
-    const lastMergedAt = Number(
-      localStorage.getItem("nexus_cart_merged_at") || 0,
-    );
-    if (Date.now() - lastMergedAt < MERGE_COOLDOWN_MS) return;
-
-    // Per-user in-flight guard
-    if (mergeInFlightByUser.has(userId)) return;
-
-    const promise = cartApi
-      .mergeGuestCart(guestSessionId)
-      .then((data) => {
+    cartApi
+      .mergeGuestCart(guestId)
+      .then((response) => {
+        queryClient.setQueryData(cartQueryKey, response);
         localStorage.removeItem("nexus_guest_session_id");
-        localStorage.setItem("nexus_cart_merged_at", String(Date.now()));
-        dispatch(setCartState(data));
-        queryClient.setQueryData(cartQueryKeyRef.current, data);
-        queryClient.invalidateQueries({ queryKey: queryKeys.cart.current() });
-        return data;
       })
       .catch((err) => {
         console.error("Cart auto-merge error:", err);
-        // Also set cooldown on failure — prevents rapid retry storms if the
-        // API is persistently erroring (e.g. 401 from stale cookie)
-        localStorage.setItem("nexus_cart_merged_at", String(Date.now()));
-      })
-      .finally(() => {
-        mergeInFlightByUser.delete(userId);
       });
+  }, [isAuthenticated, isInitialized, userId, cartQueryKey, queryClient]);
 
-    mergeInFlightByUser.set(userId, promise);
-  }, [isAuthenticated, isInitialized, userId, dispatch, queryClient]);
+  const items = data?.cart?.items || [];
+  const totals = data?.totals || EMPTY_TOTALS;
+  const itemCount =
+    items.length === 0
+      ? 0
+      : (totals.itemCount ??
+        items.reduce((acc, item) => acc + (item.quantity || 1), 0));
+  const appliedCoupon = data?.cart?.appliedCoupon || null;
+
+  const displayTotal = useMemo(() => {
+    const isPKR = activeCurrency === "PKR";
+    return {
+      currency: activeCurrency,
+      symbol: isPKR ? "₨" : "$",
+      subtotal: isPKR ? totals.subtotalPKR : totals.subtotalUSD,
+      discount: isPKR ? totals.discountPKR : totals.discountUSD,
+      total: isPKR ? totals.totalPKR : totals.totalUSD,
+    };
+  }, [activeCurrency, totals]);
 
   const addToCartMutation = useMutation({
     mutationFn: cartApi.addToCart,
-    onSuccess: (data) => {
-      dispatch(setCartState(data));
-      queryClient.setQueryData(cartQueryKey, data);
+    onSuccess: (response) => {
+      queryClient.setQueryData(cartQueryKey, response);
       toast.success("Added to shopping bag", {
         description: "Items reserved during checkout.",
       });
@@ -158,9 +115,8 @@ export function useCart() {
 
   const updateQuantityMutation = useMutation({
     mutationFn: cartApi.updateQuantity,
-    onSuccess: (data) => {
-      dispatch(setCartState(data));
-      queryClient.setQueryData(cartQueryKey, data);
+    onSuccess: (response) => {
+      queryClient.setQueryData(cartQueryKey, response);
     },
     onError: (err) => {
       toast.error(err?.response?.data?.message || "Failed to update quantity");
@@ -169,9 +125,8 @@ export function useCart() {
 
   const removeFromCartMutation = useMutation({
     mutationFn: cartApi.removeFromCart,
-    onSuccess: (data) => {
-      dispatch(setCartState(data));
-      queryClient.setQueryData(cartQueryKey, data);
+    onSuccess: (response) => {
+      queryClient.setQueryData(cartQueryKey, response);
       toast.info("Item removed from bag");
     },
     onError: (err) => {
@@ -181,10 +136,9 @@ export function useCart() {
 
   const applyCouponMutation = useMutation({
     mutationFn: cartApi.applyCoupon,
-    onSuccess: (data) => {
-      dispatch(setCartState(data));
-      queryClient.setQueryData(cartQueryKey, data);
-      toast.success(data.message || "Coupon applied successfully!");
+    onSuccess: (response) => {
+      queryClient.setQueryData(cartQueryKey, response);
+      toast.success(response.message || "Coupon applied successfully!");
     },
     onError: (err) => {
       toast.error(err?.response?.data?.message || "Invalid coupon code");
@@ -192,13 +146,12 @@ export function useCart() {
   });
 
   const clearCart = useCallback(() => {
-    dispatch(clearCartState());
     queryClient.setQueryData(cartQueryKey, EMPTY_CART_RESPONSE);
     queryClient.invalidateQueries({ queryKey: queryKeys.cart.current() });
-  }, [dispatch, queryClient, cartQueryKey]);
+  }, [queryClient, cartQueryKey]);
 
   return {
-    cartId: cartId || cartQueryData?.cart?._id || null,
+    cartId: data?.cart?._id || null,
     items,
     itemCount,
     totals,

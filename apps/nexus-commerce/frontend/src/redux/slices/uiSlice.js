@@ -4,6 +4,7 @@ import { createSlice } from "@reduxjs/toolkit";
 
 const initialState = {
   isMobileMenuOpen: false,
+  isCartDrawerOpen: false,
   activeModal: null,
   modalPayload: null,
   // Continuous Task-Bridged Loading State
@@ -24,6 +25,15 @@ export const uiSlice = createSlice({
     },
     closeMobileMenu: (state) => {
       state.isMobileMenuOpen = false;
+    },
+    openCartDrawer: (state) => {
+      state.isCartDrawerOpen = true;
+    },
+    closeCartDrawer: (state) => {
+      state.isCartDrawerOpen = false;
+    },
+    toggleCartDrawer: (state) => {
+      state.isCartDrawerOpen = !state.isCartDrawerOpen;
     },
     openModal: (state, action) => {
       state.activeModal = action.payload.modalType;
@@ -136,6 +146,9 @@ export const uiSlice = createSlice({
 export const {
   toggleMobileMenu,
   closeMobileMenu,
+  openCartDrawer,
+  closeCartDrawer,
+  toggleCartDrawer,
   openModal,
   closeModal,
   startAuthTransition,
