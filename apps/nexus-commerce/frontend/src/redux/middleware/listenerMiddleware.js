@@ -4,10 +4,9 @@ import { createListenerMiddleware } from "@reduxjs/toolkit";
 import { setTheme, toggleTheme, applyThemeToDOM } from "../slices/themeSlice";
 import { setCurrency, toggleCurrency } from "../slices/currencySlice";
 import { pushLiveOrder } from "../slices/adminStreamSlice";
-import { appendChatMessage } from "../slices/supportChatSlice";
 import { clearCredentials, setCredentials } from "../slices/authSlice";
 import { STORAGE_KEYS, THEMES } from "../../config/constants";
-import { playOrderChime, playMessageAlert } from "../../services/soundEffects";
+import { playOrderChime } from "../../services/soundEffects";
 import { AuthManager } from "../../lib/auth/AuthManager";
 import { clearCartState } from "../slices/cartSlice";
 import { reconnectSocket } from "../../services/socketClient";
@@ -58,15 +57,6 @@ listenerMiddleware.startListening({
 //     }
 //   },
 // });
-
-listenerMiddleware.startListening({
-  actionCreator: appendChatMessage,
-  effect: (action) => {
-    if (action.payload?.senderType !== "customer") {
-      playMessageAlert();
-    }
-  },
-});
 
 // 4. Multi-Tab Session Synchronization & Socket Re-Authentication
 listenerMiddleware.startListening({

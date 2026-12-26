@@ -4,10 +4,7 @@ import { useSelector, useDispatch } from "react-redux";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   setActiveConversation,
-  setChatMessages,
   setUnreadCount,
-  appendChatMessage,
-  markAllOwnMessagesRead,
   setTypingIndicator,
   setWidgetOpen,
   resetUnreadCount,
@@ -17,6 +14,7 @@ import { queryKeys } from "../lib/api/queryKeys";
 import { useChatStream } from "./useRealTimeSubsystems";
 import { useAuth } from "./useAuth";
 import { getSocket } from "../services/socketClient";
+import { playMessageAlert } from "../services/soundEffects";
 import { toast } from "sonner";
 
 const IS_PROD = import.meta.env.PROD;
@@ -28,7 +26,6 @@ export function useSupportChat() {
 
   const {
     activeConversationId,
-    messages,
     isTyping,
     typingUserName,
     unreadCount,
@@ -37,39 +34,59 @@ export function useSupportChat() {
 
   const typingTimeoutRef = useRef(null);
   const receiveTypingTimerRef = useRef(null);
+  const prevMessagesLengthRef = useRef(0);
+
+  const queryKey = queryKeys.support.conversation(user?.id || "guest");
 
   // 1. Check on mount if an existing conversation has unread messages
-  const { isLoading: isConversationLoading, refetch: refetchConversation } =
-    useQuery({
-      queryKey: queryKeys.support.conversation(user?.id || "guest"),
-      queryFn: async () => {
-        const data = await supportApi.getOrCreateConversation({
-          customerName: user?.name || "Shopper",
-          customerEmail: user?.email || "guest@nexus.io",
-        });
+  const {
+    data: convData,
+    isLoading: isConversationLoading,
+    refetch: refetchConversation,
+  } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const data = await supportApi.getOrCreateConversation({
+        customerName: user?.name || "Shopper",
+        customerEmail: user?.email || "guest@nexus.io",
+      });
 
-        if (data?.conversation?._id) {
-          dispatch(setActiveConversation(data.conversation._id));
-          dispatch(setChatMessages(data.messages || []));
+      if (data?.conversation?._id) {
+        dispatch(setActiveConversation(data.conversation._id));
 
-          // Set unread count badge on mount if the chat widget is currently closed
-          if (
-            !isWidgetOpen &&
-            typeof data.conversation.unreadCountCustomer === "number"
-          ) {
-            dispatch(setUnreadCount(data.conversation.unreadCountCustomer));
-          }
+        // Set unread count badge on mount if the chat widget is currently closed
+        if (
+          !isWidgetOpen &&
+          typeof data.conversation.unreadCountCustomer === "number"
+        ) {
+          dispatch(setUnreadCount(data.conversation.unreadCountCustomer));
         }
-        return data;
-      },
-      enabled: !isStaff, // Queries on mount for shoppers without writing empty records to DB
-      staleTime: 30000,
-    });
+      }
+      return data;
+    },
+    enabled: !isStaff, // Queries on mount for shoppers without writing empty records to DB
+    staleTime: 30000,
+  });
+
+  const messages = convData?.messages || [];
+
+  useEffect(() => {
+    const prevLength = prevMessagesLengthRef.current;
+    if (messages.length > prevLength) {
+      const newest = messages[messages.length - 1];
+      if (newest?.senderType === "admin") {
+        playMessageAlert();
+      }
+    }
+    prevMessagesLengthRef.current = messages.length;
+  }, [messages.length, messages]);
 
   // 2. Real-Time Chat Stream
   const { isConnected } = useChatStream(activeConversationId, {
     onMessage: (msg) => {
-      dispatch(appendChatMessage(msg));
+      queryClient.setQueryData(queryKey, (old) =>
+        old ? { ...old, messages: [...(old.messages || []), msg] } : old,
+      );
 
       if (isWidgetOpen && msg.senderType === "admin") {
         supportApi.markConversationAsRead(activeConversationId);
@@ -89,7 +106,7 @@ export function useSupportChat() {
       }
     },
     onRead: () => {
-      dispatch(markAllOwnMessagesRead({ senderType: "customer" }));
+      queryClient.invalidateQueries({ queryKey });
     },
   });
 
@@ -99,11 +116,11 @@ export function useSupportChat() {
     if (isConnected && !wasConnectedRef.current && activeConversationId) {
       // Refetch active conversation messages to catch missed events
       queryClient.invalidateQueries({
-        queryKey: queryKeys.support.conversation(user?.id || "guest"),
+        queryKey,
       });
     }
     wasConnectedRef.current = isConnected;
-  }, [isConnected, activeConversationId, queryClient, user?.id]);
+  }, [isConnected, activeConversationId, queryClient, queryKey]);
 
   // 3. Send Message Mutation
   const sendMessageMutation = useMutation({
@@ -121,7 +138,9 @@ export function useSupportChat() {
         dispatch(setActiveConversation(conv._id));
       }
 
-      dispatch(appendChatMessage(msg));
+      queryClient.setQueryData(queryKey, (old) =>
+        old ? { ...old, messages: [...(old.messages || []), msg] } : old,
+      );
       queryClient.invalidateQueries({ queryKey: queryKeys.support.all });
     },
     onError: (err) => {
