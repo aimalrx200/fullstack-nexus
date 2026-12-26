@@ -1,6 +1,6 @@
 // apps/nexus-commerce/frontend/src/hooks/useCart.js
 
-import { useEffect, useCallback, useMemo, useRef } from "react";
+import { useEffect, useCallback, useMemo } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./useAuth";
@@ -12,6 +12,8 @@ import {
 import { cartApi } from "../lib/api/cartApi";
 import { queryKeys } from "../lib/api/queryKeys";
 import { toast } from "sonner";
+
+const mergeInFlightByUser = new Map();
 
 const EMPTY_TOTALS = {
   subtotalUSD: 0,
@@ -55,28 +57,28 @@ export function useCart() {
     staleTime: 120000,
   });
 
-  const mergedForUserRef = useRef(null);
-  const hasMergedRef = useRef(false);
-
   useEffect(() => {
     if (!isAuthenticated || !isInitialized || !userId) return;
-    if (hasMergedRef.current && mergedForUserRef.current === userId) return;
 
     const guestId = localStorage.getItem("nexus_guest_session_id");
     if (!guestId) return;
 
-    hasMergedRef.current = true;
-    mergedForUserRef.current = userId;
+    if (mergeInFlightByUser.has(userId)) return;
 
-    cartApi
+    const mergePromise = cartApi
       .mergeGuestCart(guestId)
       .then((response) => {
         queryClient.setQueryData(cartQueryKey, response);
         localStorage.removeItem("nexus_guest_session_id");
       })
       .catch((err) => {
-        console.error("Cart auto-merge error:", err);
+        console.warn("Cart auto-merge error:", err);
+      })
+      .finally(() => {
+        mergeInFlightByUser.delete(userId);
       });
+
+    mergeInFlightByUser.set(userId, mergePromise);
   }, [isAuthenticated, isInitialized, userId, cartQueryKey, queryClient]);
 
   const items = data?.cart?.items || [];
