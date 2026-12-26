@@ -3,10 +3,8 @@
 import { createListenerMiddleware } from "@reduxjs/toolkit";
 import { setTheme, toggleTheme, applyThemeToDOM } from "../slices/themeSlice";
 import { setCurrency, toggleCurrency } from "../slices/currencySlice";
-import { pushLiveOrder } from "../slices/adminStreamSlice";
 import { clearCredentials, setCredentials } from "../slices/authSlice";
 import { STORAGE_KEYS, THEMES } from "../../config/constants";
-import { playOrderChime } from "../../services/soundEffects";
 import { AuthManager } from "../../lib/auth/AuthManager";
 import { clearCartState } from "../slices/cartSlice";
 import { reconnectSocket } from "../../services/socketClient";
@@ -47,16 +45,6 @@ listenerMiddleware.startListening({
     localStorage.setItem(STORAGE_KEYS.CURRENCY, current);
   },
 });
-
-// 3. Audio Chimes & Sound Effects
-// listenerMiddleware.startListening({
-//   actionCreator: pushLiveOrder,
-//   effect: (_action, listenerApi) => {
-//     if (listenerApi.getState().adminStream.soundAlertsEnabled) {
-//       playOrderChime();
-//     }
-//   },
-// });
 
 // 4. Multi-Tab Session Synchronization & Socket Re-Authentication
 listenerMiddleware.startListening({
