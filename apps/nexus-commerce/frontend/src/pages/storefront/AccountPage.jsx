@@ -2,13 +2,11 @@
 
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useDispatch } from "react-redux";
 import { useAuth } from "../../hooks/useAuth";
 import { useDelayedLoading } from "../../hooks/useDelayedLoading";
 import { authApi } from "../../lib/api/authApi";
 import { orderApi } from "../../lib/api/orderApi";
 import { queryKeys } from "../../lib/api/queryKeys";
-import { setCredentials } from "../../redux/slices/authSlice";
 import { OrderSummaryCard } from "../../components/storefront/orders/OrderSummaryCard";
 import { OrderCardSkeleton } from "../../components/feedback/OrderCardSkeleton";
 import { AddressFormModal } from "../../components/storefront/account/AddressFormModal";
@@ -28,7 +26,6 @@ import {
 import { toast } from "sonner";
 
 export function AccountPage() {
-  const dispatch = useDispatch();
   const queryClient = useQueryClient();
   const { user, isEmailVerified } = useAuth();
 
@@ -66,7 +63,10 @@ export function AccountPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
 
       if (user) {
-        dispatch(setCredentials({ ...user, addresses: updatedAddresses }));
+        queryClient.setQueryData(queryKeys.auth.me(), {
+          ...user,
+          addresses: updatedAddresses,
+        });
       }
 
       setIsAddressModalOpen(false);
@@ -88,7 +88,10 @@ export function AccountPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
 
       if (user) {
-        dispatch(setCredentials({ ...user, addresses: updatedAddresses }));
+        queryClient.setQueryData(queryKeys.auth.me(), {
+          ...user,
+          addresses: updatedAddresses,
+        });
       }
 
       toast.info("Address removed from book.");

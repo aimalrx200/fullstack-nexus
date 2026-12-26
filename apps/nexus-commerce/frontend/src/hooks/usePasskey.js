@@ -1,13 +1,10 @@
 import { useState } from "react";
-import { useDispatch } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
 import { passkeyClient } from "../lib/auth/passkeyClient";
-import { setCredentials } from "../redux/slices/authSlice";
 import { queryKeys } from "../lib/api/queryKeys";
 import { toast } from "sonner";
 
 export function usePasskey() {
-  const dispatch = useDispatch();
   const queryClient = useQueryClient();
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
 
@@ -21,7 +18,7 @@ export function usePasskey() {
     try {
       const result = await passkeyClient.registerPasskey({ email, name });
       if (result?.user) {
-        dispatch(setCredentials(result.user));
+        queryClient.setQueryData(queryKeys.auth.me(), result.user);
         queryClient.invalidateQueries({ queryKey: queryKeys.auth.all });
       }
       toast.success(
@@ -45,7 +42,7 @@ export function usePasskey() {
     try {
       const result = await passkeyClient.authenticatePasskey(email);
       if (result?.user) {
-        dispatch(setCredentials(result.user));
+        queryClient.setQueryData(queryKeys.auth.me(), result.user);
         queryClient.invalidateQueries({ queryKey: queryKeys.auth.all });
       }
       toast.success(result?.message || "Biometric authentication verified!");
