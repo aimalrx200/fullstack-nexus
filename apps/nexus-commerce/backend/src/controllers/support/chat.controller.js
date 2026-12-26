@@ -2,10 +2,7 @@
 import { Conversation, Message } from "#models/index.js";
 import { asyncHandler } from "#utils/asyncHandler.js";
 import { sanitizeInput } from "#utils/sanitize.js";
-import {
-  broadcastChatMessage,
-  getSocketIOInstance,
-} from "#websockets/wsBroadcaster.js";
+import { broadcastChatMessage } from "#websockets/wsBroadcaster.js";
 import { publishEvent } from "#services/pubSubService.js";
 import { WS_CHANNELS } from "#websockets/wsChannels.js";
 import env from "#config/env.js";
@@ -120,9 +117,6 @@ export const markConversationRead = asyncHandler(async (req, res) => {
     readBy: isStaff ? "admin" : "customer",
   };
 
-  const io = getSocketIOInstance();
-  if (io) io.to(chatRoom).emit(WS_CHANNELS.EVENT_CHAT_READ, readPayload);
-
   await publishEvent(chatRoom, {
     type: WS_CHANNELS.EVENT_CHAT_READ,
     data: readPayload,
@@ -156,11 +150,6 @@ export const broadcastTypingStatus = asyncHandler(async (req, res) => {
     senderName,
     isTyping: Boolean(isTyping),
   };
-
-  const io = getSocketIOInstance();
-  if (io) {
-    io.to(chatRoom).emit(WS_CHANNELS.EVENT_CHAT_TYPING, payload);
-  }
 
   await publishEvent(chatRoom, {
     type: WS_CHANNELS.EVENT_CHAT_TYPING,
