@@ -6,7 +6,6 @@ import env from "./config/env.js";
 import { connectDB } from "./config/db.js";
 import { closeRedisConnection } from "./config/redis.js";
 import { initEmailService } from "./services/emailService.js";
-import { initWebSocketServer } from "./websockets/wsServer.js";
 import {
   startInventoryReconciliationWorker,
   stopInventoryReconciliationWorker,
@@ -18,9 +17,6 @@ import {
 import { logger } from "./config/logger.js";
 
 const server = http.createServer(app);
-
-// Initialize WebSockets attached to the HTTP server
-const io = initWebSocketServer(server);
 
 // =============================================================================
 // BOOT SEQUENCE
@@ -90,16 +86,6 @@ const gracefulShutdown = async (signal) => {
     stopJobQueueWorker();
     stopInventoryReconciliationWorker();
     logger.info({ msg: "Background queue & inventory workers halted" });
-
-    // 2. Close active WebSocket connections
-    if (io) {
-      await new Promise((resolve) => {
-        io.close(() => {
-          logger.info({ msg: "Socket.io engine closed" });
-          resolve();
-        });
-      });
-    }
 
     // 3. Stop accepting new HTTP requests and drain active requests
     if (server.listening) {
