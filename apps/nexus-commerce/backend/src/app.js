@@ -136,7 +136,7 @@ const streamLimiter = createRateLimiter({
 
 const globalLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 500,
+  max: 5000,
   prefix: "global",
   message: "Too many requests from this network. Please try again shortly.",
 });
