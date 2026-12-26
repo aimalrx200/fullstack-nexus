@@ -5,11 +5,9 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { User, Mail, Lock, Eye, EyeOff, Sparkles } from "lucide-react";
-import { useDispatch } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useLocation } from "react-router";
 import { authApi } from "../../lib/api/authApi";
-import { setCredentials } from "../../redux/slices/authSlice";
 import { queryKeys } from "../../lib/api/queryKeys";
 import { Button } from "../common/Button";
 import { PasskeyPromptModal } from "./PasskeyPromptModal";
@@ -86,7 +84,6 @@ function PasswordEntropyMeter({ control }) {
 }
 
 export function RegisterForm({ onSuccess, onSwitchToLogin, isModal = false }) {
-  const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -111,8 +108,7 @@ export function RegisterForm({ onSuccess, onSwitchToLogin, isModal = false }) {
     setIsSubmitting(true);
     try {
       const data = await authApi.register(formData);
-      dispatch(setCredentials(data.user));
-      queryClient.invalidateQueries({ queryKey: queryKeys.auth.all });
+      queryClient.setQueryData(queryKeys.auth.me(), data.user);
       toast.success("Account created successfully!");
       setRegisteredUser(data.user);
       setIsOpenPasskeyModal(true);

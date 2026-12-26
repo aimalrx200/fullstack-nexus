@@ -2,17 +2,17 @@
 
 import { useEffect, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { authApi } from "../../lib/api/authApi";
-import { useAuth } from "../../hooks/useAuth";
+import { queryKeys } from "../../lib/api/queryKeys";
 import { Button } from "../../components/common/Button";
 
 export function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const token = searchParams.get("token") || "";
-  const { markVerified } = useAuth();
   const hasMarkedVerified = useRef(false);
 
   const { isLoading, isError, error, isSuccess } = useQuery({
@@ -23,13 +23,15 @@ export function VerifyEmailPage() {
     staleTime: Infinity,
   });
 
-  // Guarded to execute markVerified only once
+  // Guarded to execute verification update only once
   useEffect(() => {
     if (isSuccess && !hasMarkedVerified.current) {
       hasMarkedVerified.current = true;
-      markVerified();
+      queryClient.setQueryData(queryKeys.auth.me(), (old) =>
+        old ? { ...old, isEmailVerified: true } : old,
+      );
     }
-  }, [isSuccess, markVerified]);
+  }, [isSuccess, queryClient]);
 
   // Clean, consumer-friendly messaging without exposing backend terminology
   const errorMessage = !token

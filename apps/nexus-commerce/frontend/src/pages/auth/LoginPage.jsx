@@ -1,7 +1,7 @@
 // apps/nexus-commerce/frontend/src/pages/auth/LoginPage.jsx
 
 import { useNavigate } from "react-router";
-import { useSelector } from "react-redux";
+import { useAuth } from "../../hooks/useAuth";
 import { LoginForm } from "../../components/auth/LoginForm";
 import { LoginFormSkeleton } from "../../components/feedback/LoginFormSkeleton";
 import { useDelayedLoading } from "../../hooks/useDelayedLoading";
@@ -9,8 +9,9 @@ import { useDelayedLoading } from "../../hooks/useDelayedLoading";
 export function LoginPage() {
   const navigate = useNavigate();
 
-  // 1. Selector for auth initialization
-  const isInitializing = useSelector((state) => !state.auth.isInitialized);
+  // 1. Auth initialization state
+  const { isInitialized } = useAuth();
+  const isInitializing = !isInitialized;
 
   // 2. Delayed loading state
   const showSkeleton = useDelayedLoading(isInitializing, {

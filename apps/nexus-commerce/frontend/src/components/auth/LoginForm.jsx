@@ -9,7 +9,6 @@ import { useDispatch } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useLocation } from "react-router";
 import { authApi } from "../../lib/api/authApi";
-import { setCredentials } from "../../redux/slices/authSlice";
 import {
   startAuthTransition,
   markAuthHandoff,
@@ -75,8 +74,7 @@ export function LoginForm({
 
     try {
       const data = await authApi.login(formData);
-      dispatch(setCredentials(data.user));
-      queryClient.invalidateQueries({ queryKey: queryKeys.auth.all });
+      queryClient.setQueryData(queryKeys.auth.me(), data.user);
       toast.success(data.message || "Signed in successfully");
       dispatch(markAuthHandoff());
       handleAuthCompleted(data.user);

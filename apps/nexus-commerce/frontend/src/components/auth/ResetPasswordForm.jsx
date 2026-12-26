@@ -3,9 +3,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Lock, Eye, EyeOff, CheckCircle2 } from "lucide-react";
-import { useDispatch } from "react-redux";
+import { useQueryClient } from "@tanstack/react-query";
 import { authApi } from "../../lib/api/authApi";
-import { setCredentials } from "../../redux/slices/authSlice";
+import { queryKeys } from "../../lib/api/queryKeys";
 import { Button } from "../common/Button";
 import { toast } from "sonner";
 
@@ -26,7 +26,7 @@ const ResetSchema = z
   });
 
 export function ResetPasswordForm({ token, onSuccess }) {
-  const dispatch = useDispatch();
+  const queryClient = useQueryClient();
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
@@ -46,7 +46,7 @@ export function ResetPasswordForm({ token, onSuccess }) {
         token,
         password: formData.password,
       });
-      dispatch(setCredentials(data.user));
+      queryClient.setQueryData(queryKeys.auth.me(), data.user);
       setIsComplete(true);
       toast.success(data.message || "Password updated successfully");
       onSuccess?.();

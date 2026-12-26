@@ -3,11 +3,7 @@
 import { createListenerMiddleware } from "@reduxjs/toolkit";
 import { setTheme, toggleTheme, applyThemeToDOM } from "../slices/themeSlice";
 import { setCurrency, toggleCurrency } from "../slices/currencySlice";
-import { clearCredentials, setCredentials } from "../slices/authSlice";
 import { STORAGE_KEYS, THEMES } from "../../config/constants";
-import { AuthManager } from "../../lib/auth/AuthManager";
-import { clearCartState } from "../slices/cartSlice";
-import { reconnectSocket } from "../../services/socketClient";
 
 export const listenerMiddleware = createListenerMiddleware();
 
@@ -43,38 +39,5 @@ listenerMiddleware.startListening({
   effect: (_action, listenerApi) => {
     const current = listenerApi.getState().currency.activeCurrency;
     localStorage.setItem(STORAGE_KEYS.CURRENCY, current);
-  },
-});
-
-// 4. Multi-Tab Session Synchronization & Socket Re-Authentication
-listenerMiddleware.startListening({
-  actionCreator: setCredentials,
-  effect: (action, listenerApi) => {
-    const prevUser = listenerApi.getOriginalState().auth.user;
-    const currentUser = action.payload;
-
-    if (
-      currentUser &&
-      (!prevUser ||
-        prevUser._id !== currentUser._id ||
-        prevUser.isEmailVerified !== currentUser.isEmailVerified)
-    ) {
-      AuthManager.notifyLoginSuccess(currentUser);
-      // Re-handshake WebSocket with new login cookies
-      reconnectSocket();
-    }
-  },
-});
-
-listenerMiddleware.startListening({
-  actionCreator: clearCredentials,
-  effect: (_action, listenerApi) => {
-    listenerApi.dispatch(clearCartState());
-    const prevAuth = listenerApi.getOriginalState().auth.isAuthenticated;
-    if (prevAuth) {
-      AuthManager.notifySessionTerminated();
-      // Reset socket to clean guest state
-      reconnectSocket();
-    }
   },
 });

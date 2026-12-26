@@ -4,6 +4,7 @@ import axios from "axios";
 import { env } from "../../config/env";
 import { STORAGE_KEYS } from "../../config/constants";
 import { AuthManager } from "../auth/AuthManager";
+import { queryClient } from "../../config/queryClient";
 import { store } from "../../redux/store";
 import {
   startLoading,
@@ -140,7 +141,8 @@ apiClient.interceptors.response.use(
         return apiClient(originalRequest);
       } catch (refreshErr) {
         if (!originalRequest.url?.includes("/auth/me")) {
-          AuthManager.notifySessionTerminated();
+          queryClient.setQueryData(["auth", "me"], null);
+          queryClient.invalidateQueries();
         }
         return Promise.reject(refreshErr);
       }
