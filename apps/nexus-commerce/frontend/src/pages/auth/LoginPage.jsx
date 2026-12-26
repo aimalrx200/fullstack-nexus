@@ -10,17 +10,17 @@ export function LoginPage() {
   const navigate = useNavigate();
 
   // 1. Auth initialization state
-  const { isInitialized } = useAuth();
-  const isInitializing = !isInitialized;
+  const { isInitialized, isError } = useAuth();
+  const isFirstLoad = !isInitialized && !isError;
 
   // 2. Delayed loading state
-  const showSkeleton = useDelayedLoading(isInitializing, {
+  const showSkeleton = useDelayedLoading(isFirstLoad, {
     delay: 150,
-    minDuration: 800, // Balanced hold time for smooth visual transition
+    minDuration: 300,
   });
 
-  // 3. Render Skeleton during initialization or delay hold period
-  if (isInitializing || showSkeleton) {
+  // 3. Render Skeleton during first initialization load only
+  if (isFirstLoad && showSkeleton) {
     return <LoginFormSkeleton />;
   }
 

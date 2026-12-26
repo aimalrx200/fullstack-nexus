@@ -19,11 +19,16 @@ export function useAuth() {
     data,
     isLoading,
     isFetching,
+    isError,
     refetch: refetchUser,
   } = useQuery({
     queryKey: queryKeys.auth.me(),
     queryFn: authApi.getMe,
     retry: false,
+    refetchInterval: false,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -69,7 +74,6 @@ export function useAuth() {
         triggerGuestCartMerge();
       } else if (type === "AUTH_LOGOUT") {
         queryClient.setQueryData(queryKeys.auth.me(), null);
-        queryClient.invalidateQueries();
       } else if (type === "AUTH_REFRESHED") {
         queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
       }
@@ -82,12 +86,10 @@ export function useAuth() {
     mutationFn: authApi.logout,
     onSuccess: () => {
       queryClient.setQueryData(queryKeys.auth.me(), null);
-      queryClient.clear();
       toast.success("Signed out successfully");
     },
     onError: () => {
       queryClient.setQueryData(queryKeys.auth.me(), null);
-      queryClient.clear();
     },
   });
 
@@ -122,6 +124,7 @@ export function useAuth() {
     isInitialized,
     isLoading,
     isFetching,
+    isError: isError ?? false,
     role,
     isSuperAdmin,
     isMerchantAdmin,
