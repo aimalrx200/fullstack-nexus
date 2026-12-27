@@ -15,6 +15,7 @@ if (!cached) {
     conn: null,
     promise: null,
     listenersAttached: false,
+    poolAttached: false,
   };
 }
 
@@ -46,9 +47,9 @@ export const connectDB = async () => {
     const opts = {
       bufferCommands: false, // fail fast, don't queue while disconnected
       autoIndex: !IS_PROD, // Auto-index only in local dev
-      maxPoolSize: 2, // keep small: warm_instances × (pool + monitoring) < Atlas M0 limit
+      maxPoolSize: 5, // balanced: avoids queuing on parallel requests while staying < Atlas M0 limit
       minPoolSize: 0, // must be 0 for idle cleanup to work
-      maxIdleTimeMS: 5000, // short idle timeout (Vercel recommends short)
+      maxIdleTimeMS: 30000, // 30s: stays warm while browsing, still closes cleanly when idle
       serverMonitoringMode: "poll", // avoid extra streaming RTT monitor sockets per node
       serverSelectionTimeoutMS: 5000,
       socketTimeoutMS: 30000,
@@ -79,11 +80,12 @@ export const connectDB = async () => {
     cached.promise = mongoose
       .connect(env.MONGO_URI, opts)
       .then((mongooseInstance) => {
-        if (IS_SERVERLESS) {
-          // Attach the underlying MongoClient so Vercel keeps the function
+        if (IS_SERVERLESS && !cached.poolAttached) {
+          // Attach the underlying MongoClient once so Vercel keeps the function
           // alive long enough to close idle connections before suspension
           const client = mongooseInstance.connection.getClient();
           attachDatabasePool(client);
+          cached.poolAttached = true;
         }
         return mongooseInstance;
       });
