@@ -141,6 +141,11 @@ apiClient.interceptors.response.use(
         await executeSingleFlightRefresh();
         return apiClient(originalRequest);
       } catch (refreshErr) {
+        // Session is dead — broadcast logout so all tabs sync to logged-out state.
+        // Do NOT add invalidateQueries() here — that caused the /auth/me refetch
+        // loop in commit 1019ba5. The AUTH_LOGOUT handler in useAuth will do the
+        // cache clear once, cross-tab.
+        AuthManager.notifySessionTerminated();
         return Promise.reject(refreshErr);
       }
     }
