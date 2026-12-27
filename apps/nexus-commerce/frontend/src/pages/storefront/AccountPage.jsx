@@ -115,6 +115,13 @@ export function AccountPage() {
     return Home;
   };
 
+  const roleBadge = {
+    super_admin: { label: "SUPER ADMIN", variant: "brand" },
+    merchant_admin: { label: "MERCHANT ADMIN", variant: "brand" },
+    support_agent: { label: "SUPPORT AGENT", variant: "brand" },
+    customer: { label: "VIP SHOPPER", variant: "glow" },
+  }[user?.role] || { label: "SHOPPER", variant: "glow" };
+
   return (
     <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in duration-300">
       {/* Profile Header */}
@@ -133,8 +140,8 @@ export function AccountPage() {
           <Badge variant={isEmailVerified ? "success" : "warning"} size="sm">
             {isEmailVerified ? "EMAIL VERIFIED" : "UNVERIFIED"}
           </Badge>
-          <Badge variant="glow" size="sm">
-            VIP SHOPPER
+          <Badge variant={roleBadge.variant} size="sm">
+            {roleBadge.label}
           </Badge>
           {user?.passkeys?.length > 0 && (
             <Badge variant="brand" size="sm">
