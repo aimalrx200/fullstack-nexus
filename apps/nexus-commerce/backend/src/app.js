@@ -70,9 +70,12 @@ app.use(
       if (!origin) return callback(null, true);
 
       const cleanOrigin = origin.replace(/\/$/, "");
-      const isAllowed =
-        allowedOrigins.includes(cleanOrigin) ||
-        cleanOrigin.endsWith(".vercel.app");
+      const isOwnPreview =
+        /^https:\/\/nexus-commerce[a-z0-9-]*\.vercel\.app$/i.test(
+          cleanOrigin,
+        ) ||
+        /^https:\/\/[a-z0-9-]+-aimal-khan\.vercel\.app$/i.test(cleanOrigin);
+      const isAllowed = allowedOrigins.includes(cleanOrigin) || isOwnPreview;
 
       if (isAllowed) {
         callback(null, true);

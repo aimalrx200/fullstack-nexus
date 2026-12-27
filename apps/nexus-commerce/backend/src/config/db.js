@@ -42,13 +42,11 @@ export const connectDB = async () => {
       // In serverless, disable bufferCommands so failures fail fast without memory queuing
       bufferCommands: !IS_SERVERLESS,
       autoIndex: !IS_PROD, // Auto-index only in local dev
-      // Serverless lambdas need minimal pools (1-2) to avoid exhausting MongoDB Atlas connection limits
-      maxPoolSize: IS_SERVERLESS ? 2 : IS_PROD ? 10 : 5,
-      minPoolSize: IS_SERVERLESS ? 0 : 1,
+      maxIdleTimeMS: 60000,
+      minPoolSize: 1,
+      maxPoolSize: 10,
       serverSelectionTimeoutMS: 5000,
-      connectTimeoutMS: 10000,
       socketTimeoutMS: 45000,
-      heartbeatFrequencyMS: 10000,
     };
 
     // Attach lifecycle event listeners once across lambda re-use

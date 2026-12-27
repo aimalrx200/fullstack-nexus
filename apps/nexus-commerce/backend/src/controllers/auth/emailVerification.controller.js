@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { User, EmailVerificationToken } from "#models/index.js";
 import { asyncHandler } from "#utils/asyncHandler.js";
-import { enqueueJob, JOB_TYPES } from "#services/jobQueue.js";
+import { sendEmailVerificationEmail } from "#services/emailService.js";
 import { formatUserResponse } from "#utils/userSerializer.js";
 import env from "#config/env.js";
 import { logger } from "#config/logger.js";
@@ -26,8 +26,8 @@ export const dispatchVerificationToken = async (user) => {
 
   const verifyUrl = `${env.CLIENT_URL}/verify-email?token=${rawToken}`;
 
-  // 3. Dispatch asynchronously via background job queue
-  await enqueueJob(JOB_TYPES.SEND_EMAIL_VERIFICATION, {
+  // 3. Dispatch synchronously via SMTP (Vercel Hobby has no minute-level cron)
+  await sendEmailVerificationEmail({
     email: user.email,
     name: user.name,
     verifyUrl,

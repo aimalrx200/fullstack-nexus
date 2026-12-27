@@ -157,6 +157,17 @@ export const confirmStripePayment = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Order not found." });
   }
 
+  const isOwner =
+    req.user?.id === order.userId?.toString() ||
+    req.body.email?.toLowerCase().trim() ===
+      order.customerEmail?.toLowerCase().trim();
+  if (!isOwner) {
+    return res.status(403).json({
+      success: false,
+      message: "Not authorized to confirm this order's payment.",
+    });
+  }
+
   if (order.paymentStatus === "paid") {
     return res.status(200).json({
       success: true,
@@ -166,36 +177,35 @@ export const confirmStripePayment = asyncHandler(async (req, res) => {
   }
 
   // 1. Verify PaymentIntent with Stripe API
-  let paymentIntentStatus = "succeeded";
+  const usingRealStripe =
+    env.STRIPE_SECRET_KEY &&
+    env.STRIPE_SECRET_KEY !== "sk_test_placeholder_key";
+
   let paymentIntentData = { id: paymentIntentId || `pi_mock_${Date.now()}` };
 
-  if (
-    env.STRIPE_SECRET_KEY &&
-    env.STRIPE_SECRET_KEY !== "sk_test_placeholder_key" &&
-    paymentIntentId &&
-    !paymentIntentId.startsWith("pi_mock_")
-  ) {
+  if (usingRealStripe) {
+    if (!paymentIntentId || paymentIntentId.startsWith("pi_mock_")) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid Stripe PaymentIntent is required.",
+      });
+    }
     try {
       const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
-      paymentIntentStatus = intent.status;
+      if (intent.status !== "succeeded") {
+        return res.status(400).json({
+          success: false,
+          message: `Payment status is ${intent.status}. Not authorized.`,
+        });
+      }
       paymentIntentData = intent;
     } catch (err) {
-      logger.error({
-        msg: "Stripe intent retrieval error",
-        error: err.message,
-      });
+      logger.error({ msg: "Stripe retrieve failed", error: err.message });
       return res.status(400).json({
         success: false,
         message: "Unable to verify payment with Stripe.",
       });
     }
-  }
-
-  if (paymentIntentStatus !== "succeeded") {
-    return res.status(400).json({
-      success: false,
-      message: `Payment status is ${paymentIntentStatus}. Payment has not been authorized.`,
-    });
   }
 
   // 2. ATOMIC UPDATE: Persist paymentStatus: 'paid' directly to MongoDB
@@ -278,6 +288,17 @@ export const authorizeWalletPayment = asyncHandler(async (req, res) => {
     return res
       .status(404)
       .json({ success: false, message: "Order not found." });
+  }
+
+  const isOwner =
+    req.user?.id === order.userId?.toString() ||
+    req.body.email?.toLowerCase().trim() ===
+      order.customerEmail?.toLowerCase().trim();
+  if (!isOwner) {
+    return res.status(403).json({
+      success: false,
+      message: "Not authorized to confirm this order's payment.",
+    });
   }
 
   if (order.paymentStatus === "paid") {

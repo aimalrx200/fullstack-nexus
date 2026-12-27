@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { User, PasswordResetToken, Session } from "#models/index.js";
 import { asyncHandler } from "#utils/asyncHandler.js";
-import { enqueueJob, JOB_TYPES } from "#services/jobQueue.js";
+import { sendPasswordResetEmail } from "#services/emailService.js";
 import { initializeUserSession } from "./jwt.controller.js";
 import {
   accessTokenCookieOptions,
@@ -49,8 +49,8 @@ export const forgotPassword = asyncHandler(async (req, res) => {
 
     const resetUrl = `${env.CLIENT_URL}/reset-password?token=${rawToken}`;
 
-    // 3. Dispatch reset email in background queue
-    await enqueueJob(JOB_TYPES.SEND_PASSWORD_RESET, {
+    // 3. Dispatch reset email synchronously via SMTP (Vercel Hobby has no minute-level cron)
+    await sendPasswordResetEmail({
       email: user.email,
       name: user.name,
       resetUrl,
