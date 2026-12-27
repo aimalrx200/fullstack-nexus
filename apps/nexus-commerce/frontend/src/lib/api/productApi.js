@@ -16,6 +16,11 @@ export const productApi = {
     return data;
   },
 
+  getProductsBatch: async (ids) => {
+    const { data } = await apiClient.post("/products/batch", { ids });
+    return data;
+  },
+
   getExchangeRates: async () => {
     const { data } = await apiClient.get("/products/rates");
     return data;

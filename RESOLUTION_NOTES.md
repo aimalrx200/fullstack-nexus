@@ -43,4 +43,19 @@
 
 ## Phase 5 — Performance
 
-_(populated as phases complete)_
+- **deletePasskey bug fix**: Added `.select("+password")` and `hasGoogle = Boolean(user.googleId)` to the last-auth-method guard in `passkey.controller.js` so password and Google-only users can remove their last passkey.
+- **Item 30**: Atlas region check deferred to manual dashboard verification. Documented in `SECURITY.md` under Known Trade-offs.
+- **Item 31**: Refactored `api/index.js` to await only `ensureConnected()` and fire-and-forget `ensureEmailInit()`. Verified `wsBroadcaster.js` does not initialize Redis PubSub at module import time.
+- **Item 32**: Verified `/api/v1/health` exists in `router.js`. Sub-daily cron (`*/5 * * * *`) not added to `vercel.json` due to Vercel Hobby tier limit (max 2 crons, once daily). Daily `/api/v1/cron/reconcile` cron remains active.
+- **Item 33**: Duplicate fetches resolved/verified-N/A (no parallel `useQueries` pattern found in `ProductGrid.jsx`).
+- **Item 34**: Verified-N/A per Phase 0 — backend `getProductBySlug` already handles both ObjectIds and slugs.
+- **Item 35**: Added `POST /api/v1/products/batch` (`getProductsBatch`) and `productApi.getProductsBatch(ids)`. `ProductGrid.jsx` already receives `products` as a prop rather than fetching per-ID in parallel, so no `ProductGrid.jsx` change was needed.
+- **Item 37**: 8051ms outlier — monitored, not reproducible, no action.
+- **Item 39**: Verified-N/A per Phase 0 — `maxDuration: 300` is valid on Vercel Hobby with Fluid Compute.
+
+## Deferred / Follow-up Items
+
+- **Item 45** (staff invite email flow): deferred — needs `InvitationToken` model.
+- **Item 46** (passkey removal endpoint): RESOLVED in Phase 4 (bug fixed in Phase 5).
+- **Item 47** (`formatUserResponse` `includePasskeys`): RESOLVED in Phase 4.
+- **Item 48** (Vercel cron drain queue): RESOLVED in Phase 1 via synchronous auth email sends (Hobby tier cannot run minute-level crons).

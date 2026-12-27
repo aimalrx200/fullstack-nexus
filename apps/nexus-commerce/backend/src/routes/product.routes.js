@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   getProducts,
+  getProductsBatch,
   getProductBySlug,
   getProductById,
   createProduct,
@@ -29,6 +30,7 @@ const router = Router();
 // 1. PUBLIC STOREFRONT PRODUCT DISCOVERY & FX RATES
 // =============================================================================
 router.get("/rates", getExchangeRates); // 👈 Mount public rates endpoint
+router.post("/batch", getProductsBatch);
 router.get("/", getProducts);
 router.get("/id/:productId", getProductById);
 router.get("/:slug", getProductBySlug);

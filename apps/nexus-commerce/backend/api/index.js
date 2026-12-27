@@ -33,7 +33,8 @@ async function ensureEmailInit() {
 
 export default async function handler(req, res) {
   try {
-    await Promise.all([ensureConnected(), ensureEmailInit()]);
+    await ensureConnected(); // await only MongoDB
+    ensureEmailInit().catch(() => {}); // fire and forget
   } catch (err) {
     console.error("Init error:", err);
   }

@@ -251,16 +251,18 @@ export const verifyPasskeyAuthResponse = asyncHandler(async (req, res) => {
 
 export const deletePasskey = asyncHandler(async (req, res) => {
   const { passkeyId } = req.params;
-  const user = await User.findById(req.user.id);
+  const user = await User.findById(req.user.id).select("+password");
   if (!user) {
     return res.status(404).json({ success: false, message: "User not found." });
   }
+  const hasPassword = Boolean(user.password);
+  const hasGoogle = Boolean(user.googleId);
   const count = user.passkeys?.length || 0;
-  if (count <= 1 && !user.password) {
+  if (count <= 1 && !hasPassword && !hasGoogle) {
     return res.status(400).json({
       success: false,
       message:
-        "Cannot remove last auth method. Add a password or another passkey first.",
+        "Cannot remove last auth method. Add a password, Google account, or another passkey first.",
     });
   }
   user.passkeys = user.passkeys.filter((pk) => pk._id.toString() !== passkeyId);

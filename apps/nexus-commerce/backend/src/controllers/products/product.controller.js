@@ -277,3 +277,16 @@ export const getExchangeRates = asyncHandler(async (req, res) => {
     ...ratesData,
   });
 });
+
+/**
+ * Batch product lookup by IDs
+ * POST /api/v1/products/batch
+ */
+export const getProductsBatch = asyncHandler(async (req, res) => {
+  const { ids = [] } = req.body;
+  if (!Array.isArray(ids) || ids.length > 50) {
+    return res.status(400).json({ success: false, message: "Invalid ids." });
+  }
+  const products = await Product.find({ _id: { $in: ids } }).lean();
+  return res.json({ success: true, products });
+});
