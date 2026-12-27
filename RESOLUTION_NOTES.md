@@ -66,3 +66,19 @@
 - **New Item B (Duplicate product fetches)**: Identified `StockTicker.jsx` as the source of parallel `GET /products/:id` calls on catalog load. Added a 50ms module-level batcher calling `productApi.getProductsBatch(ids)` (endpoint from Phase 5 Item 35) so concurrent tickers coalesce into 1 `POST /api/v1/products/batch` request.
 - **New Item C (Admin polling duplication)**: Consolidated `AdminDashboardPage.jsx`, `useAdminOrderStream.js`, and `OrderFulfillmentPage.jsx` onto the shared `queryKeys.admin.orders({})` cache key with `staleTime: 4000` and `refetchInterval: 5000` (1 poll instead of 3). Increased `/admin/analytics` `refetchInterval` in `AdminDashboardPage.jsx` from `5000ms` to `30000ms`.
 - **New Item D (Non-blocking order receipt dispatch)**: Wrapped `enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, order)` in `waitUntil(...)` from `@vercel/functions` (`order.controller.js`) with `.catch()` logging so `POST /orders` returns immediately while Vercel keeps the function alive until the promise settles.
+
+## Phase 7 — Frontend Auth-Boundary Query Cache Hydration
+
+- **Root cause (3 compounding issues)**:
+  1. Backend login/register/OAuth/passkey/demo/reset responses return `formatUserResponse(user)` without `addresses` or `passkeys`; frontend wrote that partial user into `queryKeys.auth.me()` (`staleTime: 5m`, `refetchOnMount: false`), so `getMe()` never ran until refresh.
+  2. Login/register/Google/demo/reset mutations did not call `queryClient.invalidateQueries()`; `logout` did not call `queryClient.clear()`; `client.js` refresh-fail only broadcast to other tabs without clearing the current tab's cache.
+  3. `AccountPage` orders/addresses queries lacked `enabled: Boolean(userId)` (and used `initialData: user?.addresses || []`, caching empty arrays as fresh), and `CheckoutPage` only read `user.addresses[0]` on initial mount.
+- **Patterns 1–5 applied**:
+  - `LoginForm.jsx`, `RegisterForm.jsx`, `GoogleLoginBtn.jsx`, `ResetPasswordForm.jsx`, `useAuth.js` (`demoLoginMutation`), `usePasskey.js` (`authenticatePasskey`): call `queryClient.invalidateQueries()` after `setQueryData(queryKeys.auth.me(), ...)`. `registerPasskey` remains scoped to `queryKeys.auth.all`.
+  - `useAuth.js` (`logoutMutation`): calls `queryClient.clear()` + `setQueryData(queryKeys.auth.me(), null)` in both `onSuccess` and `onError`.
+  - `client.js`: calls `queryClient.clear()` before `AuthManager.notifySessionTerminated()` on refresh failure (no `invalidateQueries()` call to avoid `/auth/me` loop).
+  - `AuthManager.js`: BroadcastChannel `onmessage` calls `queryClient.invalidateQueries()` on `AUTH_LOGIN`/`AUTH_REFRESHED` and `queryClient.clear()` on `AUTH_LOGOUT`. Direct import of `queryClient` has no circular dependency.
+  - `AccountPage.jsx`: added `enabled: Boolean(userId)` to orders and addresses queries; replaced `initialData` with `placeholderData`.
+  - `OrderTrackingPage.jsx`: added `enabled: Boolean(orderId)`.
+  - `CheckoutPage.jsx`: added safe `useEffect` selecting `isDefault` address (fallback `[0]`) and populating only empty fields without overwriting guest input.
+- **Test scenarios**: All 12 scenarios pending post-deploy verification.

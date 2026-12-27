@@ -75,6 +75,7 @@ export function LoginForm({
     try {
       const data = await authApi.login(formData);
       queryClient.setQueryData(queryKeys.auth.me(), data.user);
+      queryClient.invalidateQueries();
       toast.success(data.message || "Signed in successfully");
       dispatch(markAuthHandoff());
       handleAuthCompleted(data.user);

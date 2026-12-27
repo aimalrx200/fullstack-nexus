@@ -22,6 +22,7 @@ export function OrderTrackingPage() {
     queryKey: orderQueryKey,
     queryFn: () =>
       orderApi.getOrderById(orderId, { email: guestEmail || undefined }),
+    enabled: Boolean(orderId),
   });
 
   // ⚡ Live SSE / Socket Stream Listener: Automatically updates order state on status & location broadcasts

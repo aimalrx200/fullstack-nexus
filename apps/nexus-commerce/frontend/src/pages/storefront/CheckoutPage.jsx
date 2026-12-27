@@ -80,6 +80,31 @@ function CheckoutFormContent() {
     user?.addresses?.[0]?.coordinates || { lat: 31.5204, lng: 74.3587 },
   );
 
+  // Sync saved default address when user hydrates after login (only fills empty fields)
+  const addressSeedKey = user
+    ? `${user._id || user.id || ""}:${user.addresses?.length || 0}`
+    : "";
+  const [seededUserKey, setSeededUserKey] = useState(addressSeedKey);
+
+  if (addressSeedKey && addressSeedKey !== seededUserKey) {
+    setSeededUserKey(addressSeedKey);
+    setEmail((prev) => prev || user.email || "");
+    setRecipientName((prev) => prev || user.name || "");
+
+    if (user.addresses?.length) {
+      const def = user.addresses.find((a) => a.isDefault) || user.addresses[0];
+      setPhone((prev) => prev || def.phone || "");
+      setRecipientName((prev) => prev || def.recipientName || "");
+      setStreet((prev) => prev || def.street || "");
+      setCity((prev) => prev || def.city || "");
+      setState((prev) => prev || def.state || "");
+      setPostalCode((prev) => prev || def.postalCode || "");
+      if (def.coordinates) {
+        setCoordinates((prev) => prev || def.coordinates);
+      }
+    }
+  }
+
   // Gateway Selection State
   const [paymentMethod, setPaymentMethod] = useState("stripe");
   const [mobileNumber, setMobileNumber] = useState("");

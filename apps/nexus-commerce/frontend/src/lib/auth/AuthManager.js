@@ -1,4 +1,5 @@
 import { AUTH_CHANNELS } from "../../config/constants";
+import { queryClient } from "../../config/queryClient";
 
 /**
  * Cross-Tab Session Synchronizer using BroadcastChannel API
@@ -16,6 +17,11 @@ class AuthManagerSingleton {
     if (this.channel) {
       this.channel.onmessage = (event) => {
         const { type, payload } = event.data || {};
+        if (type === "AUTH_LOGIN" || type === "AUTH_REFRESHED") {
+          queryClient.invalidateQueries();
+        } else if (type === "AUTH_LOGOUT") {
+          queryClient.clear();
+        }
         this.listeners.forEach((callback) => {
           try {
             callback(type, payload);

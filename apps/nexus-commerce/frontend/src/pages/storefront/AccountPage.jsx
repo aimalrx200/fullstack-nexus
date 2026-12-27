@@ -59,13 +59,15 @@ export function AccountPage() {
   const { data: ordersData, isLoading: isLoadingOrders } = useQuery({
     queryKey: queryKeys.orders.customerList(userId),
     queryFn: () => orderApi.getCustomerOrders(),
+    enabled: Boolean(userId),
   });
 
   // 2. Fetch Customer Addresses
   const { data: addresses = [] } = useQuery({
     queryKey: queryKeys.auth.addresses(userId),
     queryFn: () => authApi.getAddresses(),
-    initialData: user?.addresses || [],
+    enabled: Boolean(userId),
+    placeholderData: user?.addresses || [],
   });
 
   const showSkeleton = useDelayedLoading(isLoadingOrders, {

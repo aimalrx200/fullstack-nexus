@@ -60,6 +60,7 @@ export function GoogleLoginBtn({
             try {
               const data = await authApi.googleLogin(response.code);
               queryClient.setQueryData(queryKeys.auth.me(), data.user);
+              queryClient.invalidateQueries();
               toast.success("Welcome! Signed in with Google Workspace.");
 
               dispatch(markAuthHandoff());

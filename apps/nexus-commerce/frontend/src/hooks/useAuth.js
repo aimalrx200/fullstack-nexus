@@ -91,8 +91,10 @@ export function useAuth() {
     const unsubscribe = AuthManager.subscribe((type, payload) => {
       if (type === "AUTH_LOGIN") {
         queryClient.setQueryData(queryKeys.auth.me(), payload);
+        queryClient.invalidateQueries();
         triggerGuestCartMerge();
       } else if (type === "AUTH_LOGOUT") {
+        queryClient.clear();
         queryClient.setQueryData(queryKeys.auth.me(), null);
       } else if (type === "AUTH_REFRESHED") {
         queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
@@ -105,11 +107,13 @@ export function useAuth() {
   const logoutMutation = useMutation({
     mutationFn: authApi.logout,
     onSuccess: () => {
+      queryClient.clear();
       queryClient.setQueryData(queryKeys.auth.me(), null);
       AuthManager.notifySessionTerminated();
       toast.success("Signed out successfully");
     },
     onError: () => {
+      queryClient.clear();
       queryClient.setQueryData(queryKeys.auth.me(), null);
       AuthManager.notifySessionTerminated();
     },
@@ -119,6 +123,7 @@ export function useAuth() {
     mutationFn: (role) => authApi.demoLogin(role),
     onSuccess: (d) => {
       queryClient.setQueryData(queryKeys.auth.me(), d.user);
+      queryClient.invalidateQueries();
       triggerGuestCartMerge();
       toast.success(d.message || `Signed in as Demo ${d.user.role}`);
     },

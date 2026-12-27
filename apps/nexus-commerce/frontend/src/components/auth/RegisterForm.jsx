@@ -109,6 +109,7 @@ export function RegisterForm({ onSuccess, onSwitchToLogin, isModal = false }) {
     try {
       const data = await authApi.register(formData);
       queryClient.setQueryData(queryKeys.auth.me(), data.user);
+      queryClient.invalidateQueries();
       toast.success("Account created successfully!");
       setRegisteredUser(data.user);
       setIsOpenPasskeyModal(true);

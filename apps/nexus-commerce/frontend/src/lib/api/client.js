@@ -4,6 +4,7 @@ import axios from "axios";
 import { env } from "../../config/env";
 import { STORAGE_KEYS } from "../../config/constants";
 import { AuthManager } from "../auth/AuthManager";
+import { queryClient } from "../../config/queryClient";
 import { store } from "../../redux/store";
 import {
   startLoading,
@@ -141,10 +142,10 @@ apiClient.interceptors.response.use(
         await executeSingleFlightRefresh();
         return apiClient(originalRequest);
       } catch (refreshErr) {
-        // Session is dead — broadcast logout so all tabs sync to logged-out state.
-        // Do NOT add invalidateQueries() here — that caused the /auth/me refetch
-        // loop in commit 1019ba5. The AUTH_LOGOUT handler in useAuth will do the
-        // cache clear once, cross-tab.
+        // Session is dead — clear current tab's cache and broadcast logout so
+        // all other tabs sync to logged-out state. Do NOT call
+        // invalidateQueries() here (causes /auth/me refetch loop).
+        queryClient.clear();
         AuthManager.notifySessionTerminated();
         return Promise.reject(refreshErr);
       }

@@ -47,6 +47,7 @@ export function ResetPasswordForm({ token, onSuccess }) {
         password: formData.password,
       });
       queryClient.setQueryData(queryKeys.auth.me(), data.user);
+      queryClient.invalidateQueries();
       setIsComplete(true);
       toast.success(data.message || "Password updated successfully");
       onSuccess?.();

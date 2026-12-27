@@ -43,7 +43,7 @@ export function usePasskey() {
       const result = await passkeyClient.authenticatePasskey(email);
       if (result?.user) {
         queryClient.setQueryData(queryKeys.auth.me(), result.user);
-        queryClient.invalidateQueries({ queryKey: queryKeys.auth.all });
+        queryClient.invalidateQueries();
       }
       toast.success(result?.message || "Biometric authentication verified!");
       return { success: true, data: result };
