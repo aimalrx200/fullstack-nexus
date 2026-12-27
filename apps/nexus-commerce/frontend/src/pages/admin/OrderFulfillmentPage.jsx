@@ -21,12 +21,13 @@ export function OrderFulfillmentPage() {
   const [selectedOrderForCourier, setSelectedOrderForCourier] = useState(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: queryKeys.admin.orders(),
+    queryKey: queryKeys.admin.orders({}),
     queryFn: () => adminApi.getAllOrders(),
     placeholderData: keepPreviousData,
     refetchInterval: 5000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
+    staleTime: 4000,
   });
 
   const showSkeleton = isLoading && !data;

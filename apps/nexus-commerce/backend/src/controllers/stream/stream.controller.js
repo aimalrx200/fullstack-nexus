@@ -50,9 +50,13 @@ const initSSEStream = (req, res, channelName, onCleanup) => {
     if (!success) clearInterval(heartbeatTimer);
   }, 15000);
 
+  const MAX_DURATION = 60000;
+  const timeout = setTimeout(() => cleanup(), MAX_DURATION);
+
   const cleanup = () => {
     if (isCleanedUp) return;
     isCleanedUp = true;
+    clearTimeout(timeout);
     clearInterval(heartbeatTimer);
 
     if (onCleanup && typeof onCleanup === "function") {

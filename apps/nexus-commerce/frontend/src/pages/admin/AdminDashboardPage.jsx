@@ -16,18 +16,19 @@ export function AdminDashboardPage() {
     queryKey: queryKeys.admin.analytics(),
     queryFn: () => adminApi.getDashboardAnalytics(),
     placeholderData: keepPreviousData,
-    refetchInterval: 5000,
+    refetchInterval: 30000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
 
   const { data: ordersData, isLoading: isLoadingOrders } = useQuery({
-    queryKey: queryKeys.admin.orders({ limit: 5 }),
-    queryFn: () => adminApi.getAllOrders({ limit: 5 }),
+    queryKey: queryKeys.admin.orders({}),
+    queryFn: () => adminApi.getAllOrders(),
     placeholderData: keepPreviousData,
     refetchInterval: 5000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
+    staleTime: 4000,
   });
 
   const isInitialLoading = isLoadingAnalytics || isLoadingOrders;

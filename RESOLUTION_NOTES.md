@@ -59,3 +59,10 @@
 - **Item 46** (passkey removal endpoint): RESOLVED in Phase 4 (bug fixed in Phase 5).
 - **Item 47** (`formatUserResponse` `includePasskeys`): RESOLVED in Phase 4.
 - **Item 48** (Vercel cron drain queue): RESOLVED in Phase 1 via synchronous auth email sends (Hobby tier cannot run minute-level crons).
+
+## Phase 6 — Performance Follow-up
+
+- **New Item A (SSE stream timeout)**: Added `MAX_DURATION = 60000` timer inside `initSSEStream` (`stream.controller.js`) calling `cleanup()` (clears timers, unsubscribes, ends response) at 60s instead of holding connections for 300s (~5× memory reduction). EventSource auto-reconnects with `retry: 500`.
+- **New Item B (Duplicate product fetches)**: Identified `StockTicker.jsx` as the source of parallel `GET /products/:id` calls on catalog load. Added a 50ms module-level batcher calling `productApi.getProductsBatch(ids)` (endpoint from Phase 5 Item 35) so concurrent tickers coalesce into 1 `POST /api/v1/products/batch` request.
+- **New Item C (Admin polling duplication)**: Consolidated `AdminDashboardPage.jsx`, `useAdminOrderStream.js`, and `OrderFulfillmentPage.jsx` onto the shared `queryKeys.admin.orders({})` cache key with `staleTime: 4000` and `refetchInterval: 5000` (1 poll instead of 3). Increased `/admin/analytics` `refetchInterval` in `AdminDashboardPage.jsx` from `5000ms` to `30000ms`.
+- **New Item D (Non-blocking order receipt dispatch)**: Removed `await` from `enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, order)` in `order.controller.js` and attached `.catch()` logging via `logger.error` so `POST /orders` returns immediately after order creation.

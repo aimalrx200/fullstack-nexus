@@ -1,50 +1,75 @@
 // apps/nexus-commerce/frontend/src/components/storefront/catalog/StockTicker.jsx
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Radio } from "lucide-react";
-import apiClient from "../../../lib/api/client";
+import { productApi } from "../../../lib/api/productApi";
+
+// Module-level batcher: collects product IDs requested within a 50ms window
+// and fires a single POST /api/v1/products/batch request instead of N GETs.
+const pendingIds = new Set();
+let pendingResolvers = [];
+let flushTimer = null;
+
+function fetchProductStockBatched(productId) {
+  return new Promise((resolve, reject) => {
+    pendingIds.add(productId);
+    pendingResolvers.push({ productId, resolve, reject });
+
+    if (flushTimer) return;
+
+    flushTimer = setTimeout(async () => {
+      const ids = Array.from(pendingIds);
+      const resolvers = pendingResolvers;
+      pendingIds.clear();
+      pendingResolvers = [];
+      flushTimer = null;
+
+      try {
+        const res = await productApi.getProductsBatch(ids);
+        const byId = new Map(
+          (res?.products || []).map((p) => [String(p._id || p.id), p]),
+        );
+        for (const r of resolvers) {
+          r.resolve(byId.get(String(r.productId)) || null);
+        }
+      } catch (err) {
+        for (const r of resolvers) {
+          r.reject(err);
+        }
+      }
+    }, 50);
+  });
+}
 
 export function StockTicker({
   productId,
   initialStock = 0,
   lowStockThreshold = 5,
 }) {
-  // ⚡ Delay the initial fetch by 0-5s per ticker so a catalog page with
-  // 12+ StockTickers doesn't trigger 12 simultaneous Lambda cold starts.
-  // The badge shows `initialStock` (accurate from catalog data) during the
-  // delay, so the user sees the correct value throughout.
+  // Delay slightly so initial catalog paint uses `initialStock` immediately
   const [isReady, setIsReady] = useState(false);
   useEffect(() => {
-    const delay = Math.floor(Math.random() * 5000); // 0-4999ms
-    const timer = setTimeout(() => setIsReady(true), delay);
+    const timer = setTimeout(() => setIsReady(true), 250);
     return () => clearTimeout(timer);
   }, []);
 
-  // ⚡ Jitter the poll interval per-ticker (60-90s) so subsequent polls also
-  // spread out instead of firing in a synchronized burst.
-  const pollInterval = useMemo(
-    () => 60000 + Math.floor(Math.random() * 30000),
-    [productId],
-  );
+  // Shared 60s poll interval so tickers coalesce into one batch request
+  const pollInterval = 60000;
 
-  // Poll product stock — no SSE, no Lambda compute while idle
-  const { data } = useQuery({
+  // Poll product stock via batched endpoint (no SSE, no N+1 GET fan-out)
+  const { data: product } = useQuery({
     queryKey: ["product-stock", productId],
-    queryFn: async () => {
-      const { data } = await apiClient.get(`/products/${productId}`);
-      return data;
-    },
+    queryFn: () => fetchProductStockBatched(productId),
     enabled: isReady && Boolean(productId),
     refetchInterval: pollInterval,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
-    staleTime: 55000, // < min(refetchInterval=60000) so focus triggers refetch
+    staleTime: 55000,
     retry: 1,
   });
 
   // Resolve stock defensively — API response shape can vary
-  const product = data?.product ?? data;
   let stock = initialStock;
 
   if (product) {

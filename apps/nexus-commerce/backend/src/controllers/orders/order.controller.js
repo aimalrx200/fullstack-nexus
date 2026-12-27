@@ -7,6 +7,7 @@ import { PaymentGatewayFactory } from "#gateways/PaymentGatewayFactory.js";
 import { calculateShippingQuote } from "#services/googleMapsService.js";
 import { broadcastNewOrder } from "#websockets/wsBroadcaster.js";
 import { enqueueJob, JOB_TYPES } from "#services/jobQueue.js";
+import { logger } from "#config/logger.js";
 import currency from "currency.js";
 import {
   commitInventoryDeduction,
@@ -246,8 +247,10 @@ export const createOrder = asyncHandler(async (req, res) => {
   // Emit live order to merchant radar stream — AWAIT so Lambda doesn't freeze
   await broadcastNewOrder(order);
 
-  // Enqueue email receipt in background
-  await enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, order);
+  // Dispatch order receipt job non-blocking so order response returns immediately
+  enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, order).catch((err) =>
+    logger.error({ msg: "Order receipt dispatch failed", error: err.message }),
+  );
 
   // Safely delete the checked-out cart document
   await Cart.findByIdAndDelete(cart._id);

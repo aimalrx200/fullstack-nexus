@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { playOrderChime } from "../services/soundEffects";
 import { adminApi } from "../lib/api/adminApi";
+import { queryKeys } from "../lib/api/queryKeys";
 
 const POLL_INTERVAL_MS = 5000;
 const SEED_WINDOW_MS = 180000; // 3 minutes
@@ -12,8 +13,7 @@ function mapOrderToLiveEntry(order) {
   return {
     orderId: order._id || order.id,
     orderNumber: order.orderNumber,
-    customerName:
-      order.shippingAddress?.recipientName || order.customerEmail,
+    customerName: order.shippingAddress?.recipientName || order.customerEmail,
     total: order.pricing?.total,
     currency: order.pricing?.currency,
     paymentMethod: order.paymentMethod,
@@ -28,9 +28,9 @@ export function useAdminOrderStream() {
   const seenOrderIdsRef = useRef(new Set());
   const isFirstPollRef = useRef(true);
 
-  const { data, isSuccess, isError } = useQuery({
-    queryKey: ["admin", "live-orders-poll"],
-    queryFn: () => adminApi.getAllOrders({ page: 1, limit: 20 }),
+  const { data, isSuccess, isError, dataUpdatedAt } = useQuery({
+    queryKey: queryKeys.admin.orders({}),
+    queryFn: () => adminApi.getAllOrders(),
     refetchInterval: POLL_INTERVAL_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
@@ -42,7 +42,7 @@ export function useAdminOrderStream() {
     const orders = data?.orders;
     if (!orders || !Array.isArray(orders)) return [];
 
-    const now = Date.now();
+    const now = dataUpdatedAt;
     const seen = new Set();
     const result = [];
 
@@ -58,7 +58,7 @@ export function useAdminOrderStream() {
     }
 
     return result;
-  }, [data?.orders]);
+  }, [data?.orders, dataUpdatedAt]);
 
   useEffect(() => {
     const orders = data?.orders;
