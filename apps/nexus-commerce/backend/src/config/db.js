@@ -46,11 +46,12 @@ export const connectDB = async () => {
     const opts = {
       bufferCommands: false, // fail fast, don't queue while disconnected
       autoIndex: !IS_PROD, // Auto-index only in local dev
-      maxPoolSize: 3, // was 10 — cap per instance
-      minPoolSize: 0, // was 1 — no idle connections kept
-      maxIdleTimeMS: 5000, // was 60000 — 5s (Vercel recommends short)
+      maxPoolSize: 2, // keep small: warm_instances × (pool + monitoring) < Atlas M0 limit
+      minPoolSize: 0, // must be 0 for idle cleanup to work
+      maxIdleTimeMS: 5000, // short idle timeout (Vercel recommends short)
+      serverMonitoringMode: "poll", // avoid extra streaming RTT monitor sockets per node
       serverSelectionTimeoutMS: 5000,
-      socketTimeoutMS: 30000, // was 45000
+      socketTimeoutMS: 30000,
     };
 
     // Attach lifecycle event listeners once across lambda re-use

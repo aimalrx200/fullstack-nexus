@@ -12,7 +12,13 @@ export const connectDB = async () => {
 
   try {
     const conn = await mongoose.connect(env.MONGODB_URI, {
+      maxPoolSize: 2, // keep small for Atlas M0 connection limit
+      minPoolSize: 0, // release idle connections
+      maxIdleTimeMS: 5000, // short idle timeout for serverless
+      serverMonitoringMode: "poll", // avoid extra streaming RTT monitor sockets per node
       serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 30000,
+      bufferCommands: false,
       autoIndex: env.NODE_ENV === "development",
     });
 

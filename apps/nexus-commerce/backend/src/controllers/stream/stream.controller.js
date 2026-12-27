@@ -35,8 +35,8 @@ const initSSEStream = (req, res, channelName, onCleanup) => {
 
   // ⚡ CRITICAL FOR VERCEL: Vercel function maxDuration ends the stream
   // (10s on Hobby, 60s on Pro). Browsers auto-reconnect using this `retry`
-  // value. 500ms keeps reconnect gaps short.
-  safeWrite("retry: 500\n\n");
+  // value. 3000ms prevents reconnect storms across serverless instances.
+  safeWrite("retry: 3000\n\n");
   safeWrite(
     `event: connected\ndata: ${JSON.stringify({
       status: "connected",

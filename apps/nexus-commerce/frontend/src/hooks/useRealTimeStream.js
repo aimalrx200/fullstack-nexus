@@ -124,11 +124,39 @@ export function useRealTimeStream({
       }
     };
 
-    connectSSE();
+    const closeSSE = () => {
+      if (eventSource) {
+        eventSource.close();
+        eventSource = null;
+      }
+      updateConnectionState(false);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        // Pause SSE in background tabs so Vercel instances aren't pinned 24/7
+        closeSSE();
+      } else {
+        connectSSE();
+      }
+    };
+
+    if (typeof document === "undefined" || !document.hidden) {
+      connectSSE();
+    }
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
 
     return () => {
-      if (eventSource) eventSource.close();
-      updateConnectionState(false);
+      if (typeof document !== "undefined") {
+        document.removeEventListener(
+          "visibilitychange",
+          handleVisibilityChange,
+        );
+      }
+      closeSSE();
       hasConnectedOnceRef.current = false;
     };
   }, [channelType, id, enabled, getStreamUrl, updateConnectionState]);
