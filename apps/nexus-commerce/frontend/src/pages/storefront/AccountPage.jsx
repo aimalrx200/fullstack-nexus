@@ -28,19 +28,20 @@ import { toast } from "sonner";
 export function AccountPage() {
   const queryClient = useQueryClient();
   const { user, isEmailVerified } = useAuth();
+  const userId = user?._id || user?.id;
 
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState(null);
 
   // 1. Fetch Past Orders
   const { data: ordersData, isLoading: isLoadingOrders } = useQuery({
-    queryKey: queryKeys.orders.customerList(),
+    queryKey: queryKeys.orders.customerList(userId),
     queryFn: () => orderApi.getCustomerOrders(),
   });
 
   // 2. Fetch Customer Addresses
   const { data: addresses = [] } = useQuery({
-    queryKey: queryKeys.auth.addresses(),
+    queryKey: queryKeys.auth.addresses(userId),
     queryFn: () => authApi.getAddresses(),
     initialData: user?.addresses || [],
   });
@@ -59,7 +60,10 @@ export function AccountPage() {
       return await authApi.addAddress(payload);
     },
     onSuccess: (updatedAddresses) => {
-      queryClient.setQueryData(queryKeys.auth.addresses(), updatedAddresses);
+      queryClient.setQueryData(
+        queryKeys.auth.addresses(userId),
+        updatedAddresses,
+      );
       queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
 
       if (user) {
@@ -84,7 +88,10 @@ export function AccountPage() {
   const deleteAddressMutation = useMutation({
     mutationFn: (addressId) => authApi.deleteAddress(addressId),
     onSuccess: (updatedAddresses) => {
-      queryClient.setQueryData(queryKeys.auth.addresses(), updatedAddresses);
+      queryClient.setQueryData(
+        queryKeys.auth.addresses(userId),
+        updatedAddresses,
+      );
       queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
 
       if (user) {

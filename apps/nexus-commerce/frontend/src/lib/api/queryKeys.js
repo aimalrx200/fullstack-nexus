@@ -10,7 +10,11 @@ export const queryKeys = {
   auth: {
     all: ["auth"],
     me: () => [...queryKeys.auth.all, "me"],
-    addresses: () => [...queryKeys.auth.all, "addresses"],
+    addresses: (userId = "guest") => [
+      ...queryKeys.auth.all,
+      "addresses",
+      userId,
+    ],
     verifyEmail: (token) => [...queryKeys.auth.all, "verify-email", token],
   },
 
@@ -31,9 +35,10 @@ export const queryKeys = {
   // 4. Customer Orders
   orders: {
     all: ["orders"],
-    customerList: (params = {}) => [
+    customerList: (userId = "guest", params = {}) => [
       ...queryKeys.orders.all,
       "customer",
+      userId,
       params,
     ],
     detail: (orderId, email = "") => [
