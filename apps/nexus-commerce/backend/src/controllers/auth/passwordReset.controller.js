@@ -1,15 +1,14 @@
 import crypto from "crypto";
-import { User, PasswordResetToken, Session } from "#models/index.js";
+import { User, PasswordResetToken } from "#models/index.js";
 import { asyncHandler } from "#utils/asyncHandler.js";
 import { sendPasswordResetEmail } from "#services/emailService.js";
 import { initializeUserSession } from "./jwt.controller.js";
+import { revokeUserSessions } from "../admin/staff.controller.js";
 import {
   accessTokenCookieOptions,
   refreshTokenCookieOptions,
 } from "#utils/cookieUtils.js";
 import { formatUserResponse } from "#utils/userSerializer.js";
-import { cacheStore } from "#config/redis.js";
-import { REFRESH_TOKEN_TTL_SECONDS } from "#config/time.constants.js";
 import env from "#config/env.js";
 import { logger } from "#config/logger.js";
 
@@ -50,16 +49,23 @@ export const forgotPassword = asyncHandler(async (req, res) => {
     const resetUrl = `${env.CLIENT_URL}/reset-password?token=${rawToken}`;
 
     // 3. Dispatch reset email synchronously via SMTP (Vercel Hobby has no minute-level cron)
-    await sendPasswordResetEmail({
-      email: user.email,
-      name: user.name,
-      resetUrl,
-    });
-
-    logger.info({
-      msg: "Password reset token generated and queued",
-      userId: user._id,
-    });
+    try {
+      await sendPasswordResetEmail({
+        email: user.email,
+        name: user.name,
+        resetUrl,
+      });
+      logger.info({
+        msg: "Password reset token generated and sent",
+        userId: user._id,
+      });
+    } catch (err) {
+      logger.error({
+        msg: "Failed to send password reset email; token remains valid",
+        userId: user._id,
+        error: err.message,
+      });
+    }
   }
 
   return res.status(200).json({
@@ -108,18 +114,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   await resetRecord.save();
 
   // 3. Revoke all existing sessions across MongoDB & Redis for security
-  const activeSessions = await Session.find({
-    userId: user._id,
-    isRevoked: false,
-  });
-  for (const session of activeSessions) {
-    await cacheStore.setex(
-      `session:${session.tokenFamilyId}`,
-      REFRESH_TOKEN_TTL_SECONDS,
-      "REVOKED",
-    );
-  }
-  await Session.updateMany({ userId: user._id }, { $set: { isRevoked: true } });
+  await revokeUserSessions(user._id);
 
   // 4. Provision fresh session for the user
   const { accessToken, refreshToken } = await initializeUserSession({

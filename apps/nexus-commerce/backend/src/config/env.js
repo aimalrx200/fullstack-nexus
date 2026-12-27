@@ -19,12 +19,7 @@ const envSchema = z.object({
   MONGO_URI: z.string().url("MONGO_URI must be a valid MongoDB protocol URL."),
 
   // Root Owner Identity & Sovereign Administration
-  MASTER_OWNER_EMAIL: z
-    .string()
-    .email()
-    .toLowerCase()
-    .trim()
-    .default("owner@nexuscommerce.io"),
+  MASTER_OWNER_EMAIL: z.string().email().toLowerCase().trim(),
 
   // Cryptographic Signatures (Min 32 characters)
   JWT_SECRET: z
@@ -92,7 +87,15 @@ const envSchema = z.object({
   SMTP_PASS: z.string().optional().or(z.literal("")),
 
   // Cron Job
-  CRON_SECRET: z.string().default("nexus_cron_secure_key_123"),
+  CRON_SECRET: z
+    .string()
+    .min(32, "CRON_SECRET must be at least 32 characters long."),
+
+  // Demo Mode Feature Gate
+  ENABLE_DEMO_MODE: z
+    .string()
+    .default("false")
+    .transform((v) => v === "true"),
 });
 
 let env;

@@ -1,5 +1,6 @@
 // apps/nexus-commerce/backend/src/middlewares/rbacMiddleware.js
 import env from "#config/env.js";
+import { logger } from "#config/logger.js";
 
 /**
  * Flexible Multi-Role Authorization Middleware
@@ -14,12 +15,7 @@ export const requireRoles = (...allowedRoles) => {
       });
     }
 
-    // Sovereign Rule: The Master Owner always passes any administrative role check
-    const isMasterOwner =
-      req.user.email?.toLowerCase().trim() ===
-      env.MASTER_OWNER_EMAIL.toLowerCase().trim();
-
-    if (isMasterOwner || allowedRoles.includes(req.user.role)) {
+    if (allowedRoles.includes(req.user.role)) {
       return next();
     }
 
@@ -36,11 +32,7 @@ export const requireRoles = (...allowedRoles) => {
  */
 export const protectMasterRecord = (Model, idParamName = "id") => {
   return async (req, res, next) => {
-    const isMasterOwner =
-      req.user?.email?.toLowerCase().trim() ===
-      env.MASTER_OWNER_EMAIL.toLowerCase().trim();
-
-    if (isMasterOwner) {
+    if (req.user?.role === "super_admin") {
       return next();
     }
 
@@ -56,8 +48,15 @@ export const protectMasterRecord = (Model, idParamName = "id") => {
             "Protected Record: Flagship showcase records cannot be altered or deleted in demo mode.",
         });
       }
-    } catch {
-      // If record not found, let controller handle 404
+    } catch (err) {
+      logger.error({
+        msg: "protectMasterRecord lookup failed",
+        error: err.message,
+      });
+      return res.status(503).json({
+        success: false,
+        message: "Service temporarily unavailable.",
+      });
     }
 
     next();

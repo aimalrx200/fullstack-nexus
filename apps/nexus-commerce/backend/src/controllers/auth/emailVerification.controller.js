@@ -27,16 +27,23 @@ export const dispatchVerificationToken = async (user) => {
   const verifyUrl = `${env.CLIENT_URL}/verify-email?token=${rawToken}`;
 
   // 3. Dispatch synchronously via SMTP (Vercel Hobby has no minute-level cron)
-  await sendEmailVerificationEmail({
-    email: user.email,
-    name: user.name,
-    verifyUrl,
-  });
-
-  logger.info({
-    msg: "Email verification token generated & dispatched",
-    userId: user._id,
-  });
+  try {
+    await sendEmailVerificationEmail({
+      email: user.email,
+      name: user.name,
+      verifyUrl,
+    });
+    logger.info({
+      msg: "Email verification token generated & dispatched",
+      userId: user._id,
+    });
+  } catch (err) {
+    logger.error({
+      msg: "Failed to send verification email; token remains valid for resend",
+      userId: user._id,
+      error: err.message,
+    });
+  }
 };
 
 /**

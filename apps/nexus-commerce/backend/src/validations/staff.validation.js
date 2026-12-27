@@ -19,7 +19,8 @@ export const InviteStaffSchema = z.object({
 
 export const UpdateStaffRoleSchema = z.object({
   body: z.object({
-    role: z.enum(["support_agent", "merchant_admin", "super_admin"], {
+    // super_admin promotion is manual-only, not exposed via API.
+    role: z.enum(["support_agent", "merchant_admin"], {
       errorMap: () => ({ message: "Invalid role assignment target." }),
     }),
   }),

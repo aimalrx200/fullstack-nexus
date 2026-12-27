@@ -1,3 +1,32 @@
-# Resolution Notes
+# Resolution Notes — Nexus Commerce Auth/Authz Audit
 
-- **Item 18**: Resolved via synchronous email send (`sendEmailVerificationEmail` / `sendPasswordResetEmail`). Vercel Hobby cannot run minute-level crons. Signup/password-reset endpoints now await SMTP (~1–2s added latency). Trade-off accepted. Other job types that still use `enqueueJob` (e.g., order receipts, support tickets) will not send on Vercel without a background worker or cron drainer.
+## Phase 1 — Critical
+
+- **Item 8**: Replaced CORS `.endsWith(".vercel.app")` wildcard with regex allowlist (`nexus-commerce*.vercel.app` and `*-aimal-khan.vercel.app`).
+- **Items 4, 5, 6, 7**: Added ownership guards to `confirmStripePayment` and `authorizeWalletPayment`; real-Stripe mode rejects missing or `pi_mock_*` PaymentIntents.
+- **Item 18**: Resolved via synchronous email send (`sendEmailVerificationEmail` / `sendPasswordResetEmail`). Vercel Hobby cannot run minute-level crons. Signup/password-reset endpoints now await SMTP (~1–2s added latency). Trade-off accepted. Other job types that still use `enqueueJob` (order receipts, support tickets) will not send on Vercel without a background worker or cron drainer.
+- **Items 28, 29**: Replaced `api/index.js` with singleton promise-cached `ensureConnected()` / `ensureEmailInit()` handler and aligned `db.js` mongoose pool options.
+
+## Phase 1.5 — SMTP Resilience
+
+- SMTP failure no longer blocks registration or password-reset responses. Failed sends are logged; tokens remain valid for resend.
+
+## Phase 2 — High Security
+
+- **Item 3**: Added shared `revokeUserSessions` helper in `staff.controller.js`; called on `updateStaffRole` and `revokeStaffAccess`; refactored `passwordReset.controller.js` to reuse the same helper.
+- **Items 1, 10**: Removed insecure defaults from `MASTER_OWNER_EMAIL` and `CRON_SECRET` (`min(32)`); added `ENABLE_DEMO_MODE` gate to `demoLogin` (404 in production unless `ENABLE_DEMO_MODE=true`).
+- **Items 11, 12, 14**: Added distributed rate limiters for `/auth/register`, `/auth/refresh`, `/auth/demo`, and `/admin/staff/invite`.
+- **Item 2 (and Item 24)**: Removed `MASTER_OWNER_EMAIL` bypass checks from `adminMiddleware`, `requireRoles`, and `protectMasterRecord` (now role-based; `ownerImmunityGuard` retains email protection). `protectMasterRecord` now fails closed (`503`) on DB lookup error.
+- **Item 15**: Restricted `UpdateStaffRoleSchema` to `["support_agent", "merchant_admin"]` (no `super_admin` promotion via API).
+
+## Phase 3 — Quality + Remaining Security
+
+_(populated as phases complete)_
+
+## Phase 4 — Features + Docs
+
+_(populated as phases complete)_
+
+## Phase 5 — Performance
+
+_(populated as phases complete)_

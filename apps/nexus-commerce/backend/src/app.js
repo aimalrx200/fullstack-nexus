@@ -144,9 +144,41 @@ const globalLimiter = createRateLimiter({
   message: "Too many requests from this network. Please try again shortly.",
 });
 
+const registerLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  prefix: "register",
+  message: "Too many registration attempts. Try again in an hour.",
+});
+
+const refreshLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  prefix: "refresh",
+  message: "Too many session refreshes. Please sign in again.",
+});
+
+const demoLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  prefix: "demo",
+  message: "Demo login limit reached. Try again in an hour.",
+});
+
+const staffInviteLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  prefix: "staff_invite",
+  message: "Too many staff invitations. Try again in an hour.",
+});
+
 app.use("/api/v1/auth/login", authLimiter);
+app.use("/api/v1/auth/register", registerLimiter);
+app.use("/api/v1/auth/refresh", refreshLimiter);
+app.use("/api/v1/auth/demo", demoLimiter);
 app.use("/api/v1/auth/passkey", authLimiter);
 app.use("/api/v1/auth/google", authLimiter);
+app.use("/api/v1/admin/staff/invite", staffInviteLimiter);
 app.use("/api/v1/checkout", checkoutLimiter);
 app.use("/api/v1/orders", checkoutLimiter);
 app.use("/api/v1/stream", streamLimiter);

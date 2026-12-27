@@ -1,5 +1,4 @@
 // apps/nexus-commerce/backend/src/middlewares/adminMiddleware.js
-import env from "#config/env.js";
 
 export const adminMiddleware = (req, res, next) => {
   if (!req.user) {
@@ -9,14 +8,9 @@ export const adminMiddleware = (req, res, next) => {
     });
   }
 
-  const isMasterOwner =
-    req.user.email?.toLowerCase().trim() ===
-    env.MASTER_OWNER_EMAIL.toLowerCase().trim();
-
-  const isAuthorized =
-    isMasterOwner ||
-    req.user.role === "merchant_admin" ||
-    req.user.role === "super_admin";
+  const isAuthorized = ["merchant_admin", "super_admin"].includes(
+    req.user.role,
+  );
 
   if (!isAuthorized) {
     return res.status(403).json({

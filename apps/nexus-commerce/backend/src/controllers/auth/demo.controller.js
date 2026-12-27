@@ -8,6 +8,7 @@ import {
   refreshTokenCookieOptions,
 } from "#utils/cookieUtils.js";
 import { formatUserResponse } from "#utils/userSerializer.js";
+import env from "#config/env.js";
 
 const DEMO_PERSONAS = {
   customer: {
@@ -28,6 +29,10 @@ const DEMO_PERSONAS = {
 };
 
 export const demoLogin = asyncHandler(async (req, res) => {
+  if (env.NODE_ENV === "production" && !env.ENABLE_DEMO_MODE) {
+    return res.status(404).json({ success: false, message: "Not found." });
+  }
+
   const requestedRole = req.body.role || "customer";
   const config = DEMO_PERSONAS[requestedRole] || DEMO_PERSONAS.customer;
 

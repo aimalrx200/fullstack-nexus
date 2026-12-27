@@ -1,8 +1,27 @@
 // apps/nexus-commerce/backend/src/controllers/admin/staff.controller.js
 import crypto from "crypto";
-import { User } from "#models/index.js";
+import { User, Session } from "#models/index.js";
+import { cacheStore } from "#config/redis.js";
+import { REFRESH_TOKEN_TTL_SECONDS } from "#config/time.constants.js";
 import { asyncHandler } from "#utils/asyncHandler.js";
 import env from "#config/env.js";
+
+/**
+ * Revokes all active sessions for a user across MongoDB and Redis.
+ */
+export const revokeUserSessions = async (userId) => {
+  const sessions = await Session.find({ userId, isRevoked: false });
+  await Session.updateMany({ userId }, { $set: { isRevoked: true } });
+  await Promise.all(
+    sessions.map((s) =>
+      cacheStore.setex(
+        `session:${s.tokenFamilyId}`,
+        REFRESH_TOKEN_TTL_SECONDS,
+        "REVOKED",
+      ),
+    ),
+  );
+};
 
 /**
  * List all staff members (Support Agents, Merchant Admins, Super Admins)
@@ -132,6 +151,7 @@ export const updateStaffRole = asyncHandler(async (req, res) => {
 
   targetUser.role = role;
   await targetUser.save();
+  await revokeUserSessions(targetUser._id);
 
   return res.status(200).json({
     success: true,
@@ -172,6 +192,7 @@ export const revokeStaffAccess = asyncHandler(async (req, res) => {
   // Demote to standard customer rather than wiping user order history
   targetUser.role = "customer";
   await targetUser.save();
+  await revokeUserSessions(targetUser._id);
 
   return res.status(200).json({
     success: true,
