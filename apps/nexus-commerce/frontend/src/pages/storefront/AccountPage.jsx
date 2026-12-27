@@ -60,6 +60,7 @@ export function AccountPage() {
     queryKey: queryKeys.orders.customerList(userId),
     queryFn: () => orderApi.getCustomerOrders(),
     enabled: Boolean(userId),
+    refetchOnMount: "always",
   });
 
   // 2. Fetch Customer Addresses
