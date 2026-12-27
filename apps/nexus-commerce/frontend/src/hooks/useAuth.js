@@ -106,10 +106,12 @@ export function useAuth() {
     mutationFn: authApi.logout,
     onSuccess: () => {
       queryClient.setQueryData(queryKeys.auth.me(), null);
+      AuthManager.notifySessionTerminated();
       toast.success("Signed out successfully");
     },
     onError: () => {
       queryClient.setQueryData(queryKeys.auth.me(), null);
+      AuthManager.notifySessionTerminated();
     },
   });
 
