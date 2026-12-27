@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../hooks/useAuth";
+import { usePasskey } from "../../hooks/usePasskey";
 import { useDelayedLoading } from "../../hooks/useDelayedLoading";
 import { authApi } from "../../lib/api/authApi";
 import { orderApi } from "../../lib/api/orderApi";
@@ -28,6 +29,7 @@ import { toast } from "sonner";
 export function AccountPage() {
   const queryClient = useQueryClient();
   const { user, isEmailVerified } = useAuth();
+  const { registerPasskey, isPasskeyLoading, isSupported } = usePasskey();
   const userId = user?._id || user?.id;
 
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
@@ -148,6 +150,19 @@ export function AccountPage() {
               <Fingerprint className="w-3.5 h-3.5 mr-1 inline" />
               {user.passkeys.length} PASSKEY(S)
             </Badge>
+          )}
+          {isSupported && (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Fingerprint}
+              isLoading={isPasskeyLoading}
+              onClick={() =>
+                registerPasskey({ email: user?.email, name: user?.name })
+              }
+            >
+              Add Passkey
+            </Button>
           )}
         </div>
       </div>
