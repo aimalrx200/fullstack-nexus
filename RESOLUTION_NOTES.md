@@ -82,3 +82,17 @@
   - `OrderTrackingPage.jsx`: added `enabled: Boolean(orderId)`.
   - `CheckoutPage.jsx`: added safe `useEffect` selecting `isDefault` address (fallback `[0]`) and populating only empty fields without overwriting guest input.
 - **Test scenarios**: All 12 scenarios pending post-deploy verification.
+
+## Phase 8 — Fix MongoDB Atlas Connection Exhaustion (492/500 on M0)
+
+- **Driver version check**: `mongoose@9.11.4` (bundled with `mongodb@7.7.0`, above required `>= 6.18.0`); `@vercel/functions@4.0.8`. No bump needed. (Hoisted at monorepo root; `npm.cmd ls --prefix apps/nexus-commerce/backend` showed empty.)
+- **Root cause**: Serverless connection leak under Vercel Fluid Compute. Suspended instances pause JS timers, so `maxIdleTimeMS` never fires and each suspended instance holds its pool (`minPoolSize: 1`, up to `maxPoolSize: 10`) until Vercel recycles the instance.
+- **`attachDatabasePool` added**: Attached `conn.connection.getClient()` via `attachDatabasePool(client)` from `@vercel/functions` in `apps/nexus-commerce/backend/api/index.js` and (guarded by `IS_SERVERLESS`) in `apps/nexus-commerce/backend/src/config/db.js`.
+- **Pool tuning (both `api/index.js` and `src/config/db.js`)**:
+  - `maxPoolSize`: `10` → `3`
+  - `minPoolSize`: `1` → `0`
+  - `maxIdleTimeMS`: `60000` → `5000`
+  - `socketTimeoutMS`: `45000` → `30000`
+  - `bufferCommands: false` (always enabled in both files to fail fast)
+  - `serverSelectionTimeoutMS: 5000` (unchanged)
+- **Verification**: `git grep` confirmed `attachDatabasePool`, `minPoolSize: 0`, and `maxPoolSize: 3` in both files; `node --check` passed. Post-deploy Atlas Metrics check pending.

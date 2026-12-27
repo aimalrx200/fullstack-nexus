@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { attachDatabasePool } from "@vercel/functions";
 import env from "./env.js";
 import { logger } from "./logger.js";
 
@@ -38,15 +39,18 @@ export const connectDB = async () => {
   }
 
   if (!cached.promise) {
+    // Serverless pool tuning: attachDatabasePool closes idle connections
+    // before Vercel suspends the instance. minPoolSize MUST be 0 for idle
+    // cleanup to work (per Vercel docs). Keep maxPoolSize small: total
+    // connections = warm_instances × maxPoolSize must stay < Atlas limit.
     const opts = {
-      // In serverless, disable bufferCommands so failures fail fast without memory queuing
-      bufferCommands: !IS_SERVERLESS,
+      bufferCommands: false, // fail fast, don't queue while disconnected
       autoIndex: !IS_PROD, // Auto-index only in local dev
-      maxIdleTimeMS: 60000,
-      minPoolSize: 1,
-      maxPoolSize: 10,
+      maxPoolSize: 3, // was 10 — cap per instance
+      minPoolSize: 0, // was 1 — no idle connections kept
+      maxIdleTimeMS: 5000, // was 60000 — 5s (Vercel recommends short)
       serverSelectionTimeoutMS: 5000,
-      socketTimeoutMS: 45000,
+      socketTimeoutMS: 30000, // was 45000
     };
 
     // Attach lifecycle event listeners once across lambda re-use
@@ -74,6 +78,12 @@ export const connectDB = async () => {
     cached.promise = mongoose
       .connect(env.MONGO_URI, opts)
       .then((mongooseInstance) => {
+        if (IS_SERVERLESS) {
+          // Attach the underlying MongoClient so Vercel keeps the function
+          // alive long enough to close idle connections before suspension
+          const client = mongooseInstance.connection.getClient();
+          attachDatabasePool(client);
+        }
         return mongooseInstance;
       });
   }
