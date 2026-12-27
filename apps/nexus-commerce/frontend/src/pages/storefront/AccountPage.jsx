@@ -61,6 +61,8 @@ export function AccountPage() {
     queryFn: () => orderApi.getCustomerOrders(),
     enabled: Boolean(userId),
     refetchOnMount: "always",
+    refetchOnWindowFocus: true, // fresh when user comes back to the tab
+    refetchOnReconnect: true,
   });
 
   // 2. Fetch Customer Addresses

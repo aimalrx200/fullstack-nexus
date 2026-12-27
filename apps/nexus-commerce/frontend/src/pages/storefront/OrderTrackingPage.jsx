@@ -23,6 +23,9 @@ export function OrderTrackingPage() {
     queryFn: () =>
       orderApi.getOrderById(orderId, { email: guestEmail || undefined }),
     enabled: Boolean(orderId),
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 
   // ⚡ Live SSE / Socket Stream Listener: Automatically updates order state on status & location broadcasts
