@@ -97,7 +97,12 @@ export const inviteStaffMember = asyncHandler(async (req, res) => {
     return res.status(200).json({
       success: true,
       message: `Promoted existing user ${cleanEmail} to ${role}.`,
-      user,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
     });
   }
 
@@ -114,7 +119,8 @@ export const inviteStaffMember = asyncHandler(async (req, res) => {
 
   return res.status(201).json({
     success: true,
-    message: `Staff account provisioned for ${cleanEmail} as ${role}.`,
+    message: `Staff account provisioned for ${cleanEmail} as ${role}. Temporary password is shown once — share via secure channel.`,
+    temporaryPassword,
     user: {
       id: user._id,
       name: user.name,

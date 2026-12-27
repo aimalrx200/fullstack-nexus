@@ -93,18 +93,17 @@ export const verifyPasskeyRegistrationResponse = asyncHandler(
       user = await User.findOne({ email: cleanEmail });
       challengeKey = `passkey:reg:email:${cleanEmail}`;
 
-      if (!user) {
-        user = new User({
-          email: cleanEmail,
-          name: name?.trim() || cleanEmail.split("@")[0],
-          role: "customer",
-        });
-      } else if (user.passkeys?.length > 0 || user.password) {
+      if (user) {
         return res.status(403).json({
           success: false,
           message: "Please sign in before adding passkeys to this account.",
         });
       }
+      user = new User({
+        email: cleanEmail,
+        name: name?.trim() || cleanEmail.split("@")[0],
+        role: "customer",
+      });
     }
 
     if (!user) {
@@ -178,7 +177,7 @@ export const getPasskeyAuthOptions = asyncHandler(async (req, res) => {
 
   const options = await createPasskeyAuthOptions(user);
 
-  if (cleanEmail) {
+  if (cleanEmail && user) {
     const challengeKey = `passkey:auth:${cleanEmail}`;
     await cacheStore.setex(
       challengeKey,
@@ -204,9 +203,9 @@ export const verifyPasskeyAuthResponse = asyncHandler(async (req, res) => {
   const user = await User.findOne({ email: cleanEmail });
 
   if (!user) {
-    return res.status(404).json({
+    return res.status(401).json({
       success: false,
-      message: "Account not found for provided email.",
+      message: "Biometric authentication failed.",
     });
   }
 

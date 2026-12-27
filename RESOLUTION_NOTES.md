@@ -21,7 +21,14 @@
 
 ## Phase 3 — Quality + Remaining Security
 
-_(populated as phases complete)_
+- **chat.controller.js**: Removed redundant `MASTER_OWNER_EMAIL` bypass in `checkIsStaff`; now pure role check (`support_agent`, `merchant_admin`, `super_admin`). Removed unused `env` import.
+- **Item 9**: `CRON_SECRET` comparison in `cron.controller.js` now uses `crypto.timingSafeEqual` with length check.
+- **Item 13**: Passkey auth options only store Redis challenge when user exists; unknown user in `verifyPasskeyAuthResponse` returns generic `401` ("Biometric authentication failed.").
+- **Items 16, 17**: `inviteStaffMember` promote branch now returns sanitized `{ id, name, email, role }`; create branch returns `temporaryPassword` once with secure-channel notice.
+- **Item 24**: Completed in Phase 2 (`protectMasterRecord` fails closed with `503` on DB error).
+- **Item 25**: Unauthenticated `verifyPasskeyRegistrationResponse` rejects any existing account with `403` regardless of whether it has a password/passkey.
+- **Item 36**: Clamped `networkTransitMs` in `logger.js` with `Math.max(0, ...)`.
+- **Item 20**: Pending confirmation (guest checkout uses `optionalAuth` on `POST /orders` and no auth on `POST /checkout/hold`).
 
 ## Phase 4 — Features + Docs
 

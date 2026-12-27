@@ -26,7 +26,7 @@ export const requestLogger = (req, res, next) => {
 
   const clientSentTime = req.headers["x-request-timestamp"];
   const networkTransitMs = clientSentTime
-    ? Date.now() - parseInt(clientSentTime, 10)
+    ? Math.max(0, Date.now() - parseInt(clientSentTime, 10))
     : 0;
 
   logger.info({

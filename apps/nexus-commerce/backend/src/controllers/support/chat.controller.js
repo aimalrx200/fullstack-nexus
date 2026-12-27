@@ -5,17 +5,10 @@ import { sanitizeInput } from "#utils/sanitize.js";
 import { broadcastChatMessage } from "#websockets/wsBroadcaster.js";
 import { publishEvent } from "#services/pubSubService.js";
 import { WS_CHANNELS } from "#websockets/wsChannels.js";
-import env from "#config/env.js";
 
 const checkIsStaff = (user) => {
   if (!user) return false;
-  const isMasterOwner =
-    user.email?.toLowerCase().trim() ===
-    env.MASTER_OWNER_EMAIL?.toLowerCase().trim();
-  return (
-    isMasterOwner ||
-    ["support_agent", "merchant_admin", "super_admin"].includes(user.role)
-  );
+  return ["support_agent", "merchant_admin", "super_admin"].includes(user.role);
 };
 
 const isConversationOwner = (conversation, user, guestSessionId) => {
