@@ -55,7 +55,7 @@ export function useAuth() {
       .mergeGuestCart(guestId)
       .then((mergedData) => {
         if (mergedData?.cart) {
-          queryClient.setQueryData(queryKeys.cart.current(), mergedData);
+          queryClient.invalidateQueries({ queryKey: queryKeys.cart.current() });
         }
         localStorage.removeItem(STORAGE_KEYS.GUEST_SESSION_ID);
         return mergedData;
