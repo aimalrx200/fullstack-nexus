@@ -23,7 +23,7 @@ export const createPasskeyRegistrationOptions = async (user) => {
       transports: pk.transports,
     })),
     authenticatorSelection: {
-      residentKey: "preferred",
+      residentKey: "required",
       userVerification: "preferred",
     },
   });
