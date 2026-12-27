@@ -248,3 +248,22 @@ export const verifyPasskeyAuthResponse = asyncHandler(async (req, res) => {
     user: formatUserResponse(user),
   });
 });
+
+export const deletePasskey = asyncHandler(async (req, res) => {
+  const { passkeyId } = req.params;
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return res.status(404).json({ success: false, message: "User not found." });
+  }
+  const count = user.passkeys?.length || 0;
+  if (count <= 1 && !user.password) {
+    return res.status(400).json({
+      success: false,
+      message:
+        "Cannot remove last auth method. Add a password or another passkey first.",
+    });
+  }
+  user.passkeys = user.passkeys.filter((pk) => pk._id.toString() !== passkeyId);
+  await user.save();
+  return res.json({ success: true, message: "Passkey removed." });
+});

@@ -34,6 +34,26 @@ export function AccountPage() {
 
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState(null);
+  const [removingPasskeyId, setRemovingPasskeyId] = useState(null);
+
+  const passkeys = user?.passkeys || [];
+
+  const deletePasskeyMutation = useMutation({
+    mutationFn: (passkeyId) => authApi.deletePasskey(passkeyId),
+    onMutate: (passkeyId) => {
+      setRemovingPasskeyId(passkeyId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
+      toast.success("Passkey removed.");
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.message || "Failed to remove passkey.");
+    },
+    onSettled: () => {
+      setRemovingPasskeyId(null);
+    },
+  });
 
   // 1. Fetch Past Orders
   const { data: ordersData, isLoading: isLoadingOrders } = useQuery({
@@ -145,26 +165,139 @@ export function AccountPage() {
           <Badge variant={roleBadge.variant} size="sm">
             {roleBadge.label}
           </Badge>
-          {user?.passkeys?.length > 0 && (
+          {passkeys.length > 0 && (
             <Badge variant="brand" size="sm">
               <Fingerprint className="w-3.5 h-3.5 mr-1 inline" />
-              {user.passkeys.length} PASSKEY(S)
+              {passkeys.length} PASSKEY(S)
             </Badge>
           )}
+        </div>
+      </div>
+
+      {/* Passkey Management Section */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <h2 className="text-base font-bold text-text-main flex items-center gap-2">
+              <Fingerprint className="w-5 h-5 text-brand-primary" />
+              <span>Passkeys & Biometric Sign-In</span>
+            </h2>
+            <p className="text-xs text-text-muted">
+              Sign in passwordlessly with Touch ID, Face ID, or Windows Hello.
+            </p>
+          </div>
+
           {isSupported && (
             <Button
               variant="secondary"
               size="sm"
-              icon={Fingerprint}
+              icon={Plus}
               isLoading={isPasskeyLoading}
-              onClick={() =>
-                registerPasskey({ email: user?.email, name: user?.name })
-              }
+              onClick={async () => {
+                const res = await registerPasskey({
+                  email: user?.email,
+                  name: user?.name,
+                });
+                if (res?.success) {
+                  queryClient.invalidateQueries({
+                    queryKey: queryKeys.auth.me(),
+                  });
+                }
+              }}
             >
-              Add Passkey
+              Add Passkey to This Device
             </Button>
           )}
         </div>
+
+        {isPasskeyLoading && passkeys.length === 0 ? (
+          <div className="p-6 rounded-2xl bg-surface-card border border-border-main text-center text-xs text-text-muted font-mono">
+            Registering passkey...
+          </div>
+        ) : passkeys.length === 0 ? (
+          <div className="p-8 rounded-2xl bg-surface-card border border-border-main text-center text-xs text-text-muted space-y-3">
+            <p className="font-mono">
+              {isSupported
+                ? "No passkeys registered yet. Add one for faster, phishing-resistant sign-in."
+                : "Passkeys are not supported on this browser or device."}
+            </p>
+            {isSupported && (
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Fingerprint}
+                isLoading={isPasskeyLoading}
+                onClick={async () => {
+                  const res = await registerPasskey({
+                    email: user?.email,
+                    name: user?.name,
+                  });
+                  if (res?.success) {
+                    queryClient.invalidateQueries({
+                      queryKey: queryKeys.auth.me(),
+                    });
+                  }
+                }}
+              >
+                Add Passkey to This Device
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {passkeys.map((pk, idx) => (
+              <div
+                key={pk.id || idx}
+                className="p-4 rounded-2xl bg-surface-card border border-border-main flex flex-col justify-between space-y-3"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-text-main flex items-center gap-1.5">
+                      <Fingerprint className="w-3.5 h-3.5 text-brand-primary" />
+                      <span>
+                        {pk.deviceType === "multiDevice"
+                          ? "Synced Passkey"
+                          : "Device Passkey"}
+                      </span>
+                    </span>
+                    {pk.backedUp && (
+                      <Badge variant="success" size="sm">
+                        BACKED UP
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="text-xs text-text-muted space-y-0.5 font-mono">
+                    <p>
+                      Added:{" "}
+                      {pk.createdAt
+                        ? new Date(pk.createdAt).toLocaleDateString()
+                        : "Unknown"}
+                    </p>
+                    {pk.transports?.length > 0 && (
+                      <p className="text-[11px] text-text-faint">
+                        {pk.transports.join(", ")}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-border-subtle flex items-center justify-end">
+                  <button
+                    type="button"
+                    disabled={removingPasskeyId === pk.id}
+                    onClick={() => deletePasskeyMutation.mutate(pk.id)}
+                    className="min-h-8 px-2.5 rounded-lg text-text-faint hover:text-rose-400 hover:bg-rose-500/10 text-xs flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>
+                      {removingPasskeyId === pk.id ? "Removing..." : "Remove"}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Saved Address Book Section */}

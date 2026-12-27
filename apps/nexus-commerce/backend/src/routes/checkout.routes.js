@@ -3,6 +3,10 @@ import {
   holdCheckoutInventory,
   getShippingQuote,
 } from "#controllers/checkout/checkout.controller.js";
+import {
+  optionalAuth,
+  requireVerifiedIfAuthenticated,
+} from "#middlewares/authMiddleware.js";
 import { validate } from "#middlewares/validate.js";
 import {
   CheckoutHoldSchema,
@@ -12,7 +16,13 @@ import {
 const router = Router();
 
 // 10-Minute Flash-Sale Inventory Hold
-router.post("/hold", validate(CheckoutHoldSchema), holdCheckoutInventory);
+router.post(
+  "/hold",
+  optionalAuth,
+  requireVerifiedIfAuthenticated,
+  validate(CheckoutHoldSchema),
+  holdCheckoutInventory,
+);
 
 // Dynamic Google Maps Shipping Quote Calculator
 router.post("/shipping-quote", validate(ShippingQuoteSchema), getShippingQuote);

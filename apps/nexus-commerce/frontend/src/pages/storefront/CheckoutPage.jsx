@@ -20,6 +20,7 @@ import { Button } from "../../components/common/Button";
 import { useCart } from "../../hooks/useCart";
 import { useAuth } from "../../hooks/useAuth";
 import { orderApi } from "../../lib/api/orderApi";
+import { authApi } from "../../lib/api/authApi";
 import { toast } from "sonner";
 import {
   ShieldCheck,
@@ -44,10 +45,12 @@ function CheckoutFormContent() {
   const elements = useElements();
 
   const { cartId, items, totals, clearCart, isCartLoading } = useCart();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
 
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [emailUnverifiedBanner, setEmailUnverifiedBanner] = useState(false);
+  const [isResendingVerification, setIsResendingVerification] = useState(false);
   const isFirstStepRender = useRef(true);
 
   useEffect(() => {
@@ -324,6 +327,9 @@ function CheckoutFormContent() {
         );
       }
     } catch (err) {
+      if (err?.response?.data?.code === "EMAIL_NOT_VERIFIED") {
+        setEmailUnverifiedBanner(true);
+      }
       toast.error(
         err?.response?.data?.message ||
           err?.message ||
@@ -527,6 +533,49 @@ function CheckoutFormContent() {
                   Confirm & Place Order
                 </Button>
               </div>
+              {emailUnverifiedBanner && (
+                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-text-main space-y-2">
+                  <p className="font-semibold text-amber-400">
+                    Please verify your email address before completing checkout.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      isLoading={isResendingVerification}
+                      onClick={async () => {
+                        setIsResendingVerification(true);
+                        try {
+                          await authApi.resendVerification(
+                            user?.email || email,
+                          );
+                          toast.success("Verification email resent!");
+                        } catch (resendErr) {
+                          toast.error(
+                            resendErr?.response?.data?.message ||
+                              "Failed to resend verification email.",
+                          );
+                        } finally {
+                          setIsResendingVerification(false);
+                        }
+                      }}
+                    >
+                      Resend verification
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await logout();
+                        setEmailUnverifiedBanner(false);
+                      }}
+                      className="text-xs underline text-text-muted hover:text-text-main cursor-pointer"
+                    >
+                      Sign out and check out as guest
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

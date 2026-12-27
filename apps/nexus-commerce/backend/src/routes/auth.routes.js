@@ -1,12 +1,13 @@
 import { Router } from "express";
 import { validate } from "#middlewares/validate.js";
-import { authMiddleware } from "#middlewares/authMiddleware.js";
+import { authMiddleware, optionalAuth } from "#middlewares/authMiddleware.js";
 import { createRateLimiter } from "#config/rateLimiter.js";
 import {
   getPasskeyRegistrationOptions,
   verifyPasskeyRegistrationResponse,
   getPasskeyAuthOptions,
   verifyPasskeyAuthResponse,
+  deletePasskey,
 } from "#controllers/auth/passkey.controller.js";
 import {
   register,
@@ -53,13 +54,6 @@ const emailActionLimiter = createRateLimiter({
 // =============================================================================
 // 1. WEBAUTHN / PASSKEY BIOMETRIC AUTHENTICATION
 // =============================================================================
-const optionalAuth = (req, res, next) => {
-  if (req.signedCookies?.access_token || req.cookies?.access_token) {
-    return authMiddleware(req, res, next);
-  }
-  next();
-};
-
 router.post(
   "/passkey/register-options",
   optionalAuth,
@@ -77,6 +71,7 @@ router.post(
   validate(PasskeyAuthVerifySchema),
   verifyPasskeyAuthResponse,
 );
+router.delete("/passkey/:passkeyId", authMiddleware, deletePasskey);
 
 // =============================================================================
 // 2. STANDARD, OAUTH, DEMO & PASSWORD RECOVERY

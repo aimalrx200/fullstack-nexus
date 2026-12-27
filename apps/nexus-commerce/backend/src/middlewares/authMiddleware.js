@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import env from "#config/env.js";
-import { Session } from "#models/index.js";
+import { Session, User } from "#models/index.js";
 import { cacheStore } from "#config/redis.js";
 import { asyncHandler } from "#utils/asyncHandler.js";
 import { logger } from "#config/logger.js";
@@ -95,9 +95,10 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
         });
       }
 
-      logger.debug({
-        msg: "In-flight token absorbed via concurrency grace window",
-        timeDelta,
+      logger.info({
+        msg: "Grace window accepted prior-version token",
+        userId: decoded.id,
+        timeDeltaMs: timeDelta,
       });
     }
 
@@ -123,7 +124,6 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
 export const optionalAuth = (req, _res, next) => {
   const token =
     req.signedCookies?.access_token ||
-    req.cookies?.access_token ||
     req.headers.authorization?.replace(/^Bearer\s+/, "");
 
   if (!token) {
@@ -147,3 +147,20 @@ export const optionalAuth = (req, _res, next) => {
   }
   next();
 };
+
+export const requireVerifiedIfAuthenticated = asyncHandler(
+  async (req, res, next) => {
+    if (!req.user) return next(); // guests allowed
+    const user = await User.findById(req.user.id)
+      .select("isEmailVerified")
+      .lean();
+    if (!user?.isEmailVerified) {
+      return res.status(403).json({
+        success: false,
+        code: "EMAIL_NOT_VERIFIED",
+        message: "Please verify your email address before completing checkout.",
+      });
+    }
+    next();
+  },
+);

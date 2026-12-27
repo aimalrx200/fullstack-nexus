@@ -71,6 +71,11 @@ export const authApi = {
     return data;
   },
 
+  deletePasskey: async (passkeyId) => {
+    const { data } = await apiClient.delete(`/auth/passkey/${passkeyId}`);
+    return data;
+  },
+
   // 5. Email Verification
   verifyEmail: async (token) => {
     const { data } = await apiClient.post("/auth/verify-email", { token });

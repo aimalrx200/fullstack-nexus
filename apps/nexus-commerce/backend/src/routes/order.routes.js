@@ -4,7 +4,11 @@ import {
   getOrderById,
   getCustomerOrders,
 } from "#controllers/orders/order.controller.js";
-import { authMiddleware, optionalAuth } from "#middlewares/authMiddleware.js";
+import {
+  authMiddleware,
+  optionalAuth,
+  requireVerifiedIfAuthenticated,
+} from "#middlewares/authMiddleware.js";
 import { enforceIdempotency } from "#middlewares/idempotency.js";
 import { validate } from "#middlewares/validate.js";
 import { CreateOrderSchema } from "#validations/checkout.validation.js";
@@ -15,6 +19,7 @@ const router = Router();
 router.post(
   "/",
   optionalAuth,
+  requireVerifiedIfAuthenticated,
   enforceIdempotency,
   validate(CreateOrderSchema),
   createOrder,

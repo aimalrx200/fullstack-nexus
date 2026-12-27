@@ -32,7 +32,14 @@
 
 ## Phase 4 — Features + Docs
 
-_(populated as phases complete)_
+- **Item 20**: Email verification gate for logged-in checkout (Option B — guests remain allowed). Unverified logged-in users receive `403 EMAIL_NOT_VERIFIED` on `POST /orders` and `POST /checkout/hold`, with an inline resend/sign-out banner in `CheckoutPage.jsx`. Demo/Google/master-owner accounts are pre-verified and unaffected.
+- **Item 21**: Won't-fix — documented 2s refresh grace window trade-off in `SECURITY.md`.
+- **Item 26**: Won't-fix — documented password reset token in URL trade-off in `SECURITY.md`.
+- **Item 27**: Won't-fix — documented `getMe` returning addresses as own-profile fetch in `SECURITY.md`.
+- **Item 38**: Removed unsigned `req.cookies?.access_token` fallback from `optionalAuth`; deleted 3 inline copies in `auth.routes.js`, `stream.routes.js`, and `support.routes.js` and imported shared `optionalAuth` from `authMiddleware.js`.
+- **Items 40, 41**: Added `DELETE /auth/passkey/:passkeyId` (`deletePasskey` controller preventing removal of last auth method), extended `formatUserResponse` with `{ includePasskeys }` (safe summary only — never `credentialID` or `credentialPublicKey`), updated `getMe` to return `includeAddresses: true, includePasskeys: true`, added `authApi.deletePasskey`, and added `PasskeySection` (empty/loading/list + add + remove) to `AccountPage.jsx`.
+- **Item 42**: Created `SECURITY.md` at repo root with architecture, authorization, infrastructure, trade-offs, and `sanitize.js` hygiene note.
+- **Item 44**: Upgraded grace-window acceptance log in `authMiddleware.js` to `logger.info` with `userId` and `timeDeltaMs`.
 
 ## Phase 5 — Performance
 

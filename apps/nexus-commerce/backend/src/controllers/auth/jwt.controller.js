@@ -309,6 +309,9 @@ export const getMe = asyncHandler(async (req, res) => {
   );
   return res.status(200).json({
     success: true,
-    user: formatUserResponse(user, { includeAddresses: true }),
+    user: formatUserResponse(user, {
+      includeAddresses: true,
+      includePasskeys: true,
+    }),
   });
 });
