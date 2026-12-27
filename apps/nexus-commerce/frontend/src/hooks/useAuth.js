@@ -25,11 +25,13 @@ export function useAuth() {
     queryKey: queryKeys.auth.me(),
     queryFn: authApi.getMe,
     retry: false,
+    retryOnMount: false,
     refetchInterval: false,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     staleTime: 5 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
   });
 
   const user = data || null;
