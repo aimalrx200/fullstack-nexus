@@ -1,6 +1,6 @@
 // apps/nexus-commerce/frontend/src/hooks/useAuth.js
 
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { authApi } from "../lib/api/authApi";
 import { cartApi } from "../lib/api/cartApi";
@@ -57,6 +57,7 @@ export function useAuth() {
         if (mergedData?.cart) {
           queryClient.setQueryData(queryKeys.cart.current(), mergedData);
         }
+        localStorage.removeItem(STORAGE_KEYS.GUEST_SESSION_ID);
         return mergedData;
       })
       .catch((err) => {
@@ -68,6 +69,23 @@ export function useAuth() {
 
     await activeAuthMergePromise;
   }, [queryClient]);
+
+  const prevUserIdRef = useRef(null);
+
+  useEffect(() => {
+    const currentId = user?._id || null;
+
+    if (currentId && prevUserIdRef.current !== currentId) {
+      // User just logged in (this tab) — merge guest cart + broadcast to other tabs
+      prevUserIdRef.current = currentId;
+      triggerGuestCartMerge();
+      AuthManager.notifyLoginSuccess(user);
+    }
+
+    if (!currentId) {
+      prevUserIdRef.current = null;
+    }
+  }, [user, triggerGuestCartMerge]);
 
   useEffect(() => {
     const unsubscribe = AuthManager.subscribe((type, payload) => {
