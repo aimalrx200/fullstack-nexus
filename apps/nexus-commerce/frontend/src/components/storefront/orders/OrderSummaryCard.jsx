@@ -109,7 +109,7 @@ export function OrderSummaryCard({ order, showTrackingLink = true }) {
             </span>
           </div>
           {discountUSD > 0 && (
-            <div className="flex justify-between text-emerald-400">
+            <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
               <span>Promotional Discount</span>
               <span className="font-mono">
                 -{formatPrice(discountUSD, discountPKR)}

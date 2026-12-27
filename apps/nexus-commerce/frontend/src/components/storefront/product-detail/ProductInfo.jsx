@@ -30,7 +30,7 @@ export function ProductInfo({ product, selectedVariant }) {
 
       {/* Ratings */}
       <div className="flex items-center gap-2 text-xs">
-        <div className="flex items-center text-amber-400">
+        <div className="flex items-center text-amber-600 dark:text-amber-400">
           {Array.from({ length: 5 }).map((_, i) => (
             <Star key={i} className="w-3.5 h-3.5 fill-current" />
           ))}

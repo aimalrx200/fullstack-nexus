@@ -56,7 +56,7 @@ export function LiveDeliveryMap({ order, isStreamConnected = false }) {
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+          <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400">
             <Truck className="w-5 h-5 animate-pulse" />
           </div>
           <div>

@@ -70,7 +70,7 @@ export function ConversationList({
             onClick={() => onCustomerTypeFilterChange("customers")}
             className={`py-1 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1 ${
               customerTypeFilter === "customers"
-                ? "bg-surface-card text-indigo-400 font-bold shadow-xs"
+                ? "bg-surface-card text-indigo-700 dark:text-indigo-400 font-bold shadow-xs"
                 : "text-text-muted hover:text-text-main"
             }`}
           >
@@ -82,7 +82,7 @@ export function ConversationList({
             onClick={() => onCustomerTypeFilterChange("guests")}
             className={`py-1 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1 ${
               customerTypeFilter === "guests"
-                ? "bg-surface-card text-amber-400 font-bold shadow-xs"
+                ? "bg-surface-card text-amber-700 dark:text-amber-400 font-bold shadow-xs"
                 : "text-text-muted hover:text-text-main"
             }`}
           >
@@ -123,8 +123,8 @@ export function ConversationList({
                 <div
                   className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 text-xs font-bold font-mono ${
                     isGuest
-                      ? "bg-amber-500/10 border-amber-500/20 text-amber-400"
-                      : "bg-indigo-500/10 border-indigo-500/20 text-indigo-400"
+                      ? "bg-amber-500/10 border-amber-500/20 text-amber-700 dark:text-amber-400"
+                      : "bg-indigo-500/10 border-indigo-500/20 text-indigo-700 dark:text-indigo-400"
                   }`}
                 >
                   {isGuest ? (
@@ -144,8 +144,8 @@ export function ConversationList({
                       <span
                         className={`text-[9px] font-mono px-1.5 py-0.5 rounded-md font-bold shrink-0 ${
                           isGuest
-                            ? "bg-amber-500/10 border border-amber-500/20 text-amber-400"
-                            : "bg-indigo-500/10 border border-indigo-500/20 text-indigo-400"
+                            ? "bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400"
+                            : "bg-indigo-500/10 border border-indigo-500/20 text-indigo-700 dark:text-indigo-400"
                         }`}
                       >
                         {isGuest ? "GUEST" : "VIP"}

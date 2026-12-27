@@ -311,7 +311,7 @@ function ProductCreationFormContent({ onSave, onClose, isLoading }) {
                 className="w-4 h-4 rounded border-border-main text-brand-primary focus:ring-0 cursor-pointer"
               />
               <span className="text-xs font-medium text-text-main flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 <span>Feature on Storefront Hero</span>
               </span>
             </label>
@@ -340,7 +340,7 @@ function ProductCreationFormContent({ onSave, onClose, isLoading }) {
             <DollarSign className="w-3.5 h-3.5 text-brand-primary" />
             <span>Base Storefront Pricing</span>
           </h4>
-          <span className="text-[10px] font-mono text-emerald-400">
+          <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400">
             Live FX: 1 USD = {exchangeRate} PKR
           </span>
         </div>
@@ -382,7 +382,7 @@ function ProductCreationFormContent({ onSave, onClose, isLoading }) {
       {/* Section 3: SKU & Warehouse Stock */}
       <div className="p-3.5 rounded-2xl bg-surface-elevated border border-border-subtle space-y-3">
         <h4 className="text-xs font-bold text-text-main flex items-center gap-1.5 font-mono uppercase">
-          <Package className="w-3.5 h-3.5 text-indigo-400" />
+          <Package className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
           <span>Warehouse SKU & Stock</span>
         </h4>
 
@@ -511,7 +511,7 @@ function ProductCreationFormContent({ onSave, onClose, isLoading }) {
             }`}
           >
             <input {...getVideoInputProps()} />
-            <Video className="w-5 h-5 text-indigo-400" />
+            <Video className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
             <p className="text-xs text-text-main font-medium">
               Drag & drop MP4 / WebM showcase video
             </p>

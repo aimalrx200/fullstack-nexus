@@ -35,7 +35,7 @@ export function JazzCashWalletForm({ mobileNumber, onChange, error }) {
         </span>
       </div>
 
-      <div className="flex items-center gap-1.5 text-[10px] font-mono text-emerald-400">
+      <div className="flex items-center gap-1.5 text-[10px] font-mono text-emerald-700 dark:text-emerald-400">
         <ShieldCheck className="w-3.5 h-3.5" />
         <span>Secured via JazzCash HMAC-SHA256 IPN Callback</span>
       </div>

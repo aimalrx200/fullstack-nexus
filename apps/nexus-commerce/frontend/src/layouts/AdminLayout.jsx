@@ -179,6 +179,15 @@ export function AdminLayout() {
   }, [isSettingsOpen]);
 
   useEffect(() => {
+    if (!isMobileNavOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setIsMobileNavOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isMobileNavOpen]);
+
+  useEffect(() => {
     const isMobileViewport =
       typeof window !== "undefined" && window.innerWidth < 640;
     const shouldLock = isMobileNavOpen || (isSettingsOpen && isMobileViewport);
@@ -258,7 +267,7 @@ export function AdminLayout() {
             setIsSettingsOpen(false);
             logout();
           }}
-          className="w-full min-h-10 sm:min-h-9 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          className="w-full min-h-10 sm:min-h-9 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
           <span>Sign Out</span>

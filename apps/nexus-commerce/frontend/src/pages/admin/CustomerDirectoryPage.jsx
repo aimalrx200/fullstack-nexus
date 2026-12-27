@@ -60,7 +60,7 @@ export function CustomerDirectoryPage() {
         header: "Lifetime Value (LTV)",
         accessorKey: "ltvUSD",
         cell: ({ row }) => (
-          <span className="font-mono text-xs font-bold text-emerald-400">
+          <span className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">
             {formatPrice(row.original.ltvUSD || 0, row.original.ltvPKR || 0)}
           </span>
         ),

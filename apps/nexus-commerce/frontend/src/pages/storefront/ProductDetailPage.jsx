@@ -95,11 +95,11 @@ export function ProductDetailPage() {
                 <span>1-2d Delivery</span>
               </div>
               <div className="flex flex-col items-center gap-1">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                 <span>3D Secure 2.0</span>
               </div>
               <div className="flex flex-col items-center gap-1">
-                <RotateCcw className="w-4 h-4 text-indigo-400" />
+                <RotateCcw className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                 <span>7-Day Returns</span>
               </div>
             </div>

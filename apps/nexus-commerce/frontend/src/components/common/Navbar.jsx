@@ -53,19 +53,26 @@ function StorefrontUserAvatar({ user, size = "w-6 h-6" }) {
 }
 
 export function Navbar({ onOpenAuthModal }) {
-  const {
-    user,
-    isAuthenticated,
-    isInitialized,
-    isStaff,
-    isMerchantAdmin,
-    logout,
-  } = useAuth();
+  const { user, isAuthenticated, isStaff, isMerchantAdmin, logout } = useAuth();
   const { itemCount, openCart } = useCart();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
 
   const closeMobileMenu = useCallback(() => setIsMobileMenuOpen(false), []);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen && !isUserDropdownOpen) return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setIsMobileMenuOpen(false);
+        setIsUserDropdownOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isMobileMenuOpen, isUserDropdownOpen]);
 
   useEffect(() => {
     if (isMobileMenuOpen) {
@@ -276,7 +283,7 @@ export function Navbar({ onOpenAuthModal }) {
 
       {/* 3. MOBILE SLIDE-OUT DRAWER */}
       {isMobileMenuOpen && (
-        <div className="md:hidden fixed inset-x-0 top-16.25 bottom-0 bg-surface-app/98 backdrop-blur-2xl border-t border-border-subtle overflow-y-auto z-50 flex flex-col justify-between p-5 pb-8 animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="md:hidden absolute inset-x-0 top-full h-[calc(100dvh-4rem)] bg-surface-app/98 backdrop-blur-2xl border-t border-border-subtle overflow-y-auto z-50 flex flex-col justify-between p-5 pb-8 animate-in fade-in slide-in-from-top-2 duration-200">
           <div>
             {/* Search Trigger Button (Positioned at top of mobile menu) */}
             <div className="mb-4">

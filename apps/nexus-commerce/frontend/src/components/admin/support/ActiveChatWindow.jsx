@@ -56,8 +56,8 @@ export function ActiveChatWindow({
           <div
             className={`w-9 h-9 rounded-xl border flex items-center justify-center font-mono font-bold text-xs shadow-xs shrink-0 ${
               isGuest
-                ? "bg-amber-500/10 border-amber-500/20 text-amber-400"
-                : "bg-indigo-500/10 border-indigo-500/20 text-indigo-400"
+                ? "bg-amber-500/10 border-amber-500/20 text-amber-700 dark:text-amber-400"
+                : "bg-indigo-500/10 border-indigo-500/20 text-indigo-700 dark:text-indigo-400"
             }`}
           >
             {isGuest ? (
@@ -76,8 +76,8 @@ export function ActiveChatWindow({
               <span
                 className={`text-[9px] font-mono px-1.5 py-0.2 rounded-md font-bold shrink-0 ${
                   isGuest
-                    ? "bg-amber-500/10 border border-amber-500/20 text-amber-400"
-                    : "bg-indigo-500/10 border border-indigo-500/20 text-indigo-400"
+                    ? "bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400"
+                    : "bg-indigo-500/10 border border-indigo-500/20 text-indigo-700 dark:text-indigo-400"
                 }`}
               >
                 {isGuest ? "GUEST" : "VIP"}
@@ -101,7 +101,7 @@ export function ActiveChatWindow({
             <span className="hidden sm:inline">Context</span>
           </button>
 
-          <div className="hidden sm:flex items-center gap-1.5 text-[10px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg">
+          <div className="hidden sm:flex items-center gap-1.5 text-[10px] font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
             <span>Live Feed</span>
           </div>

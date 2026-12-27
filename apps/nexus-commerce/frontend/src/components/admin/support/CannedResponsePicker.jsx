@@ -20,7 +20,7 @@ export function CannedResponsePicker({ onSelectResponse }) {
   return (
     <div className="p-2 bg-surface-elevated border-t border-border-subtle flex items-center gap-1.5 overflow-x-auto custom-scrollbar">
       <span className="text-[10px] font-mono text-text-faint flex items-center gap-1 shrink-0 px-2">
-        <Zap className="w-3 h-3 text-amber-400" />
+        <Zap className="w-3 h-3 text-amber-600 dark:text-amber-400" />
         <span>Quick Answers:</span>
       </span>
 

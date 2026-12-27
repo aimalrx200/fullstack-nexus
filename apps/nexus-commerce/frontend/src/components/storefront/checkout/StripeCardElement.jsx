@@ -11,7 +11,7 @@ export function StripeCardElement({ onChange }) {
         <h4 className="text-xs font-bold text-text-main">
           Credit or Debit Card
         </h4>
-        <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1">
+        <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
           <Lock className="w-3 h-3" /> PCI-DSS Level 1 Certified
         </span>
       </div>
@@ -40,7 +40,7 @@ export function StripeCardElement({ onChange }) {
       </div>
 
       <div className="flex items-center gap-1.5 text-[10px] font-mono text-text-muted">
-        <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+        <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
         <span>Stripe 3D-Secure 2.0 Strong Customer Authentication (SCA)</span>
       </div>
     </div>

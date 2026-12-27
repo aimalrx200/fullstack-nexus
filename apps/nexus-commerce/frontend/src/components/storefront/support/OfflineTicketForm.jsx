@@ -76,7 +76,7 @@ export function OfflineTicketForm({ isOpen, onClose }) {
     >
       {isSubmitted ? (
         <div className="text-center py-6 space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-3xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
+          <div className="w-14 h-14 mx-auto rounded-3xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
             <CheckCircle2 className="w-7 h-7" />
           </div>
           <div className="space-y-1">

@@ -29,7 +29,7 @@ export function CouponTable({
         header: "Discount",
         accessorKey: "discountPercent",
         cell: ({ row }) => (
-          <span className="font-mono text-xs font-semibold text-emerald-400">
+          <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
             {row.original.discountPercent}% OFF
           </span>
         ),
@@ -63,6 +63,7 @@ export function CouponTable({
             <button
               type="button"
               onClick={() => onEdit(row.original)}
+              aria-label={`Edit coupon ${row.original.code}`}
               className="min-h-8 min-w-8 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-elevated flex items-center justify-center transition-colors cursor-pointer"
             >
               <Edit className="w-3.5 h-3.5" />
@@ -70,7 +71,8 @@ export function CouponTable({
             <button
               type="button"
               onClick={() => onDelete(row.original._id)}
-              className="min-h-8 min-w-8 rounded-lg text-text-faint hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition-colors cursor-pointer"
+              aria-label={`Delete coupon ${row.original.code}`}
+              className="min-h-8 min-w-8 rounded-lg text-text-faint hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>

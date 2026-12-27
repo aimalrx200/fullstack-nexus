@@ -54,7 +54,7 @@ export function VerifyEmailPage() {
 
       {isSuccess && (
         <div className="space-y-4 animate-in fade-in">
-          <div className="w-14 h-14 mx-auto rounded-3xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
+          <div className="w-14 h-14 mx-auto rounded-3xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
             <CheckCircle2 className="w-7 h-7" />
           </div>
           <div className="space-y-1">
@@ -75,14 +75,14 @@ export function VerifyEmailPage() {
 
       {(!token || isError) && (
         <div className="space-y-4 animate-in fade-in">
-          <div className="w-14 h-14 mx-auto rounded-3xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center">
+          <div className="w-14 h-14 mx-auto rounded-3xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center">
             <XCircle className="w-7 h-7" />
           </div>
           <div className="space-y-1">
             <h3 className="text-base font-bold text-text-main">
               Unable to Verify Email
             </h3>
-            <p className="text-xs text-rose-400/90 leading-relaxed max-w-xs mx-auto">
+            <p className="text-xs text-rose-600 dark:text-rose-400/90 leading-relaxed max-w-xs mx-auto">
               {errorMessage}
             </p>
           </div>

@@ -32,7 +32,7 @@ export function ReviewSection() {
             Authenticated buyer feedback
           </p>
         </div>
-        <span className="text-xs font-mono font-bold text-emerald-400">
+        <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400">
           4.9 / 5.0 Rating
         </span>
       </div>
@@ -49,7 +49,7 @@ export function ReviewSection() {
                   {rev.author}
                 </span>
                 {rev.verified && (
-                  <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-0.5">
+                  <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 flex items-center gap-0.5">
                     <CheckCircle2 className="w-3 h-3" /> Verified Buyer
                   </span>
                 )}
@@ -59,7 +59,7 @@ export function ReviewSection() {
               </span>
             </div>
 
-            <div className="flex text-amber-400">
+            <div className="flex text-amber-600 dark:text-amber-400">
               {Array.from({ length: rev.rating }).map((_, r) => (
                 <Star key={r} className="w-3 h-3 fill-current" />
               ))}

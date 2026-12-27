@@ -27,7 +27,7 @@ export function OrderTimeline({ status = "confirmed", timeline = [] }) {
 
   if (status === "cancelled" || status === "returned") {
     return (
-      <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400 flex items-center gap-2 font-mono">
+      <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-2 font-mono">
         {status === "cancelled" ? (
           <XCircle className="w-4 h-4" />
         ) : (
@@ -57,7 +57,7 @@ export function OrderTimeline({ status = "confirmed", timeline = [] }) {
                 isCurrent
                   ? "bg-brand-primary/10 border-brand-primary text-brand-primary shadow-xs"
                   : isDone
-                    ? "bg-surface-elevated border-border-subtle text-emerald-400"
+                    ? "bg-surface-elevated border-border-subtle text-emerald-700 dark:text-emerald-400"
                     : "bg-surface-app border-border-subtle text-text-faint opacity-50"
               }`}
             >

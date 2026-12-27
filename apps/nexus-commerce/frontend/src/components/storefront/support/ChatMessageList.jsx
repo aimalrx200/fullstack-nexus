@@ -133,7 +133,7 @@ export function ChatMessageList({
                       {msg.senderType === "admin" ? (
                         <ShieldCheck className="w-4 h-4 text-brand-primary" />
                       ) : (
-                        <User className="w-4 h-4 text-amber-400" />
+                        <User className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                       )}
                     </div>
                   )}
@@ -279,7 +279,7 @@ export function ChatMessageList({
         <div className="flex items-center gap-2.5 text-left animate-in fade-in slide-in-from-bottom-2 duration-200 my-2">
           <div className="w-8 h-8 rounded-xl bg-surface-elevated border border-border-main flex items-center justify-center text-text-muted shrink-0 shadow-xs">
             {isAgentView ? (
-              <User className="w-4 h-4 text-amber-400" />
+              <User className="w-4 h-4 text-amber-600 dark:text-amber-400" />
             ) : (
               <ShieldCheck className="w-4 h-4 text-brand-primary" />
             )}
@@ -332,6 +332,7 @@ export function ChatMessageList({
                     type="button"
                     onClick={() => setPreviewAttachment(null)}
                     className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                    aria-label="Close attachment preview"
                     title="Close Preview (Esc)"
                   >
                     <X className="w-4 h-4" />

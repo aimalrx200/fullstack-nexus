@@ -88,7 +88,7 @@ export function OrderFulfillmentFSM({
 
         {/* Completed Message when Delivered */}
         {currentStatus === "delivered" && (
-          <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-mono">
+          <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 font-mono">
             <CheckCircle2 className="w-4 h-4" />
             <span>Order Fulfilled & Delivered</span>
           </div>

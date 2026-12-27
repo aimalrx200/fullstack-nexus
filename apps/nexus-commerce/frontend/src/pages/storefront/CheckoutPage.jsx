@@ -560,7 +560,7 @@ function CheckoutFormContent() {
               </div>
               {emailUnverifiedBanner && (
                 <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-text-main space-y-2">
-                  <p className="font-semibold text-amber-400">
+                  <p className="font-semibold text-amber-700 dark:text-amber-400">
                     Please verify your email address before completing checkout.
                   </p>
                   <div className="flex flex-wrap items-center gap-3">
@@ -611,7 +611,7 @@ function CheckoutFormContent() {
           </h4>
           <CartSummary />
           <div className="flex items-center gap-1.5 text-[10px] font-mono text-text-faint pt-2 border-t border-border-subtle">
-            <Lock className="w-3.5 h-3.5 text-emerald-400" />
+            <Lock className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
             <span>256-Bit Encrypted Multi-Gateway Transaction</span>
           </div>
         </div>

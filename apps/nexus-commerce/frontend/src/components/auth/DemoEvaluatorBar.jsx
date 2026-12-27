@@ -63,7 +63,7 @@ export function DemoEvaluatorBar({ onAuthenticated, className = "" }) {
           {activeRole === "customer" ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-primary" />
           ) : (
-            <UserCheck className="w-3.5 h-3.5 text-blue-400" />
+            <UserCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
           )}
           <span className="text-[11px] font-semibold">VIP Shopper</span>
         </button>
@@ -77,9 +77,9 @@ export function DemoEvaluatorBar({ onAuthenticated, className = "" }) {
           title="Sign in as Support Specialist (Support Control Desk Access)"
         >
           {activeRole === "agent" ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
           ) : (
-            <Headphones className="w-3.5 h-3.5 text-emerald-400" />
+            <Headphones className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
           )}
           <span className="text-[11px] font-semibold">Support Care</span>
         </button>
@@ -93,9 +93,9 @@ export function DemoEvaluatorBar({ onAuthenticated, className = "" }) {
           title="Sign in as Operations Lead (Merchant Hub & Analytics Access)"
         >
           {activeRole === "admin" ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-400" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
           ) : (
-            <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+            <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
           )}
           <span className="text-[11px] font-semibold">Merchant Ops</span>
         </button>

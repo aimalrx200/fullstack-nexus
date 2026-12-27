@@ -45,7 +45,7 @@ export function VariantMatrixTable({
         header: "Active 10m Holds",
         accessorKey: "activeHolds",
         cell: ({ row }) => (
-          <span className="font-mono text-xs text-amber-400">
+          <span className="font-mono text-xs text-amber-700 dark:text-amber-400">
             {row.original.activeHolds || 0} held
           </span>
         ),

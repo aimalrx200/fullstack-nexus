@@ -78,7 +78,7 @@ export function WalletAuthorizationModal({
     >
       {isApproved ? (
         <div className="text-center py-6 space-y-4 animate-in fade-in">
-          <div className="w-16 h-16 mx-auto rounded-3xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/10">
+          <div className="w-16 h-16 mx-auto rounded-3xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/10">
             <CheckCircle2 className="w-8 h-8" />
           </div>
           <div className="space-y-1">
@@ -111,7 +111,7 @@ export function WalletAuthorizationModal({
                   </p>
                 </div>
               </div>
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-surface-card border border-border-subtle text-amber-400">
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-surface-card border border-border-subtle text-amber-700 dark:text-amber-400">
                 ⏱ {minutes}:{seconds}
               </span>
             </div>
@@ -176,7 +176,7 @@ export function WalletAuthorizationModal({
           </div>
 
           <div className="flex items-center justify-center gap-1.5 text-[10px] font-mono text-text-faint">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
             <span>256-Bit Encrypted Mobile Direct Debit</span>
           </div>
         </form>

@@ -6,7 +6,7 @@ export function LowStockAlerts({ items = [], onOverrideClick }) {
   if (items.length === 0) {
     return (
       <div className="p-5 rounded-3xl bg-surface-card border border-border-main flex items-center gap-3">
-        <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+        <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-700 dark:text-emerald-400">
           <AlertTriangle className="w-4 h-4" />
         </div>
         <div>
@@ -25,7 +25,7 @@ export function LowStockAlerts({ items = [], onOverrideClick }) {
     <div className="p-5 rounded-3xl bg-surface-card border border-border-main space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+          <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-700 dark:text-amber-400">
             <AlertTriangle className="w-4 h-4 animate-pulse" />
           </div>
           <div>

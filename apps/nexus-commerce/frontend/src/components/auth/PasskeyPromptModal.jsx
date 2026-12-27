@@ -40,7 +40,7 @@ export function PasskeyPromptModal({ isOpen, onClose, userEmail, userName }) {
         </div>
 
         <div className="p-3.5 rounded-xl bg-surface-elevated border border-border-subtle text-left flex items-start gap-3">
-          <Shield className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <Shield className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
           <div className="text-[11px] text-text-muted space-y-0.5">
             <span className="font-semibold text-text-main block">
               Hardware Encrypted

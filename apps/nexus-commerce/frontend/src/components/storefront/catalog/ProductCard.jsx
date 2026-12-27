@@ -1,6 +1,7 @@
 // apps/nexus-commerce/frontend/src/components/storefront/catalog/ProductCard.jsx
 
 import React, { useState } from "react";
+import { Link } from "react-router";
 import { ShoppingBag, Sparkles, Play } from "lucide-react";
 import { useCurrency } from "../../../hooks/useCurrency";
 import { useCart } from "../../../hooks/useCart";
@@ -49,7 +50,11 @@ export function ProductCard({ product }) {
       className="group relative rounded-2xl bg-surface-card border border-border-main hover:border-brand-primary/40 transition-all duration-300 shadow-xs hover:shadow-xl hover:shadow-brand-primary/5 flex flex-col overflow-hidden"
     >
       {/* Image Showcase Frame (No heavy hover video mounting) */}
-      <div className="relative w-full aspect-square bg-surface-elevated/40 overflow-hidden flex items-center justify-center p-4 border-b border-border-subtle">
+      <Link
+        to={`/product/${product.slug || product._id}`}
+        className="relative w-full aspect-square bg-surface-elevated/40 overflow-hidden flex items-center justify-center p-4 border-b border-border-subtle"
+        aria-label={`View ${product.title}`}
+      >
         {/* Ambient Studio Spotlight Glow */}
         <div className="absolute inset-0 bg-radial from-white/5 via-transparent to-transparent opacity-60 pointer-events-none" />
 
@@ -85,7 +90,7 @@ export function ProductCard({ product }) {
             lowStockThreshold={activeVariant?.lowStockThreshold ?? 5}
           />
         </div>
-      </div>
+      </Link>
 
       {/* Content Details */}
       <div className="p-4 sm:p-5 flex-1 flex flex-col space-y-3">
@@ -96,9 +101,9 @@ export function ProductCard({ product }) {
 
         {/* Product Title */}
         <h3 className="text-sm sm:text-base font-semibold text-text-main line-clamp-1 group-hover:text-brand-primary transition-colors tracking-tight">
-          <a href={`/product/${product.slug || product._id}`}>
+          <Link to={`/product/${product.slug || product._id}`}>
             {product.title}
-          </a>
+          </Link>
         </h3>
 
         {/* Variant SKU Swatches */}

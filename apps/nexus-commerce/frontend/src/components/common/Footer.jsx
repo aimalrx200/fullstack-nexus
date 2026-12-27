@@ -1,10 +1,13 @@
 // apps/nexus-commerce/frontend/src/components/common/Footer.jsx
 
+import { useState } from "react";
 import { Link } from "react-router";
 import { ShieldCheck } from "lucide-react";
+import { Modal } from "./Modal";
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
+  const [policyView, setPolicyView] = useState(null);
 
   return (
     <footer className="w-full bg-surface-card border-t border-border-main mt-auto transition-colors">
@@ -120,15 +123,56 @@ export function Footer() {
         <div className="pt-6 border-t border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-text-muted">
           <p>© {currentYear} Nexus Commerce. All rights reserved.</p>
           <div className="flex items-center gap-6">
-            <a href="#" className="hover:text-text-main transition-colors">
+            <button
+              type="button"
+              onClick={() => setPolicyView("privacy")}
+              className="hover:text-text-main transition-colors cursor-pointer"
+            >
               Privacy Policy
-            </a>
-            <a href="#" className="hover:text-text-main transition-colors">
+            </button>
+            <button
+              type="button"
+              onClick={() => setPolicyView("terms")}
+              className="hover:text-text-main transition-colors cursor-pointer"
+            >
               Terms of Service
-            </a>
+            </button>
           </div>
         </div>
       </div>
+
+      <Modal
+        isOpen={Boolean(policyView)}
+        onClose={() => setPolicyView(null)}
+        title={policyView === "privacy" ? "Privacy Policy" : "Terms of Service"}
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-3 text-xs text-text-muted leading-relaxed">
+          {policyView === "privacy" ? (
+            <>
+              <p>
+                We collect only the information required to process your orders,
+                manage your account, and deliver live tracking updates.
+              </p>
+              <p>
+                Payment details are tokenized directly by our certified payment
+                providers and are never stored on Nexus Commerce servers.
+              </p>
+            </>
+          ) : (
+            <>
+              <p>
+                Orders placed on Nexus Commerce are subject to real-time stock
+                availability and verification prior to dispatch.
+              </p>
+              <p>
+                Eligible items may be returned or exchanged within 14 days of
+                delivery in their original condition.
+              </p>
+            </>
+          )}
+        </div>
+      </Modal>
     </footer>
   );
 }

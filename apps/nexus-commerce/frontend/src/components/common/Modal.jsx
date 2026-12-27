@@ -83,7 +83,7 @@ export function Modal({
             >
               {/* Header */}
               {(title || showCloseButton) && (
-                <div className="flex items-center justify-between rounded-t-3xl px-6 py-4 border-b border-border-subtle bg-surface-card/90 backdrop-blur-xs shrink-0">
+                <div className="flex items-center justify-between rounded-t-none sm:rounded-t-3xl px-6 py-4 border-b border-border-subtle bg-surface-card/90 backdrop-blur-xs shrink-0">
                   <div>
                     {title && (
                       <h3

@@ -63,7 +63,7 @@ export function ResetPasswordForm({ token, onSuccess }) {
   if (isComplete) {
     return (
       <div className="text-center space-y-4 py-4">
-        <div className="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto">
+        <div className="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mx-auto">
           <CheckCircle2 className="w-6 h-6" />
         </div>
         <h4 className="text-sm font-semibold text-text-main">

@@ -33,7 +33,7 @@ export function VariantSelector({
             >
               <span>{v.title}</span>
               {isOutOfStock && (
-                <span className="ml-1 text-[10px] text-rose-400 font-mono">
+                <span className="ml-1 text-[10px] text-rose-600 dark:text-rose-400 font-mono">
                   (Sold Out)
                 </span>
               )}

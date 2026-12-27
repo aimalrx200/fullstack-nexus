@@ -69,7 +69,9 @@ function PasswordEntropyMeter({ control }) {
         <span>Entropy Security:</span>
         <span
           className={
-            strengthScore >= 3 ? "text-emerald-400 font-bold" : "text-amber-400"
+            strengthScore >= 3
+              ? "text-emerald-700 dark:text-emerald-400 font-bold"
+              : "text-amber-700 dark:text-amber-400"
           }
         >
           {strengthScore === 4

@@ -73,7 +73,7 @@ export function CustomerContextSidebar({
       </div>
 
       {/* Telemetry Status */}
-      <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 flex items-center gap-2">
+      <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
         <ShieldCheck className="w-4 h-4 shrink-0" />
         <span className="text-[11px] font-medium">
           Real-Time SSE Channel Verified
