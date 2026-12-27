@@ -95,4 +95,4 @@
   - `socketTimeoutMS`: `45000` → `30000`
   - `bufferCommands: false` (always enabled in both files to fail fast)
   - `serverSelectionTimeoutMS: 5000` (unchanged)
-- **Verification**: `git grep` confirmed `attachDatabasePool`, `minPoolSize: 0`, and `maxPoolSize: 3` in both files; `node --check` passed. Post-deploy Atlas Metrics check pending.
+- **Verification**: `git grep` confirmed `attachDatabasePool`, `minPoolSize: 0`, and `maxPoolSize: 3` in both files; `node --check` passed. Post-deploy Atlas Metrics → Connections dropped from **492/500 (98%)** to **66/500 (13.2%)** within minutes of deploying (`1df5090`).
