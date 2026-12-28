@@ -7,13 +7,38 @@ import { PaymentGatewayFactory } from "#gateways/PaymentGatewayFactory.js";
 import { setIdempotencyRecord } from "#utils/idempotencyStore.js";
 import { commitInventoryDeduction } from "#services/inventoryLockService.js";
 import { transitionOrderStatus } from "#services/orderFSMService.js";
-import { broadcastOrderStatusUpdate } from "#websockets/wsBroadcaster.js";
+import {
+  broadcastNewOrder,
+  broadcastOrderStatusUpdate,
+} from "#websockets/wsBroadcaster.js";
+import { waitUntil } from "@vercel/functions";
+import { enqueueJob, JOB_TYPES } from "#services/jobQueue.js";
 import env from "#config/env.js";
 import { logger } from "#config/logger.js";
 
 const stripe = new Stripe(env.STRIPE_SECRET_KEY, {
   typescript: false,
 });
+
+const isOrderPaymentOwner = (req, order) => {
+  if (order.userId) {
+    return Boolean(req.user?.id && req.user.id === order.userId.toString());
+  }
+
+  const reqGuestId = req.headers["x-guest-session-id"];
+  const reqEmail = (req.body.email || req.headers["x-customer-email"] || "")
+    .toLowerCase()
+    .trim();
+
+  const isGuestSessionMatch = Boolean(
+    reqGuestId && order.guestSessionId && order.guestSessionId === reqGuestId,
+  );
+  const isGuestEmailMatch = Boolean(
+    reqEmail && reqEmail === order.customerEmail?.toLowerCase().trim(),
+  );
+
+  return isGuestSessionMatch || isGuestEmailMatch;
+};
 
 export const retryPayment = asyncHandler(async (req, res) => {
   const { orderId, paymentMethod, mobileNumber, idempotencyKey } = req.body;
@@ -157,11 +182,7 @@ export const confirmStripePayment = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Order not found." });
   }
 
-  const isOwner =
-    req.user?.id === order.userId?.toString() ||
-    req.body.email?.toLowerCase().trim() ===
-      order.customerEmail?.toLowerCase().trim();
-  if (!isOwner) {
+  if (!isOrderPaymentOwner(req, order)) {
     return res.status(403).json({
       success: false,
       message: "Not authorized to confirm this order's payment.",
@@ -246,7 +267,18 @@ export const confirmStripePayment = asyncHandler(async (req, res) => {
   // 3. Atomically commit physical warehouse inventory deduction
   await commitInventoryDeduction(activeOrder.items, activeOrder.cartId);
 
-  // 4. Record transaction in database ledger with IDEMPOTENT UPSERT
+  // 4. Broadcast live order & send SMTP receipt strictly once after confirmation
+  if (updatedOrder) {
+    await broadcastNewOrder(activeOrder);
+
+    waitUntil(
+      enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, activeOrder).catch((err) =>
+        logger.error({ msg: "Order receipt send failed", error: err.message }),
+      ),
+    );
+  }
+
+  // 5. Record transaction in database ledger with IDEMPOTENT UPSERT
   await PaymentTransaction.findOneAndUpdate(
     { gatewayTransactionId: paymentIntentData.id },
     {
@@ -290,11 +322,7 @@ export const authorizeWalletPayment = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Order not found." });
   }
 
-  const isOwner =
-    req.user?.id === order.userId?.toString() ||
-    req.body.email?.toLowerCase().trim() ===
-      order.customerEmail?.toLowerCase().trim();
-  if (!isOwner) {
+  if (!isOrderPaymentOwner(req, order)) {
     return res.status(403).json({
       success: false,
       message: "Not authorized to confirm this order's payment.",
@@ -357,6 +385,17 @@ export const authorizeWalletPayment = asyncHandler(async (req, res) => {
 
   // Atomically commit warehouse inventory
   await commitInventoryDeduction(activeOrder.items, activeOrder.cartId);
+
+  // Broadcast live order & send SMTP receipt strictly once after MPIN authorization
+  if (updatedOrder) {
+    await broadcastNewOrder(activeOrder);
+
+    waitUntil(
+      enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, activeOrder).catch((err) =>
+        logger.error({ msg: "Order receipt send failed", error: err.message }),
+      ),
+    );
+  }
 
   // Record transaction in ledger with IDEMPOTENT UPSERT
   await PaymentTransaction.findOneAndUpdate(

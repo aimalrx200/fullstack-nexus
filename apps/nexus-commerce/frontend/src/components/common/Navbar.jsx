@@ -1,6 +1,6 @@
 // apps/nexus-commerce/frontend/src/components/common/Navbar.jsx
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router";
 import {
   ShoppingBag,
@@ -13,6 +13,7 @@ import {
   Sparkles,
   Headphones,
   Search,
+  Settings,
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { useCart } from "../../hooks/useCart";
@@ -57,22 +58,50 @@ export function Navbar({ onOpenAuthModal }) {
   const { itemCount, openCart } = useCart();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
+  const [isPrefsDropdownOpen, setIsPrefsDropdownOpen] = useState(false);
+
+  const userMenuRef = useRef(null);
+  const prefsMenuRef = useRef(null);
 
   const closeMobileMenu = useCallback(() => setIsMobileMenuOpen(false), []);
 
   useEffect(() => {
-    if (!isMobileMenuOpen && !isUserDropdownOpen) return;
+    if (!isMobileMenuOpen && !isUserDropdownOpen && !isPrefsDropdownOpen) {
+      return;
+    }
 
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
         setIsMobileMenuOpen(false);
         setIsUserDropdownOpen(false);
+        setIsPrefsDropdownOpen(false);
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isMobileMenuOpen, isUserDropdownOpen]);
+    const handleClickOutside = (e) => {
+      if (
+        isUserDropdownOpen &&
+        userMenuRef.current &&
+        !userMenuRef.current.contains(e.target)
+      ) {
+        setIsUserDropdownOpen(false);
+      }
+      if (
+        isPrefsDropdownOpen &&
+        prefsMenuRef.current &&
+        !prefsMenuRef.current.contains(e.target)
+      ) {
+        setIsPrefsDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isMobileMenuOpen, isUserDropdownOpen, isPrefsDropdownOpen]);
 
   useEffect(() => {
     if (isMobileMenuOpen) {
@@ -90,21 +119,10 @@ export function Navbar({ onOpenAuthModal }) {
     : "Support Desk";
 
   return (
-    <header className="sticky top-0 w-full z-40">
-      {/* 1. TOP UTILITY BAR (Desktop Only): Announcement, Currency, and Theme */}
-      <div className="hidden lg:block w-full bg-surface-elevated/90 border-b border-border-subtle text-xs text-text-muted py-1.5 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <p className="text-[11px] font-medium text-text-muted">
-            ✨ Free doorstep delivery on orders over $50 nationwide
-          </p>
-          <div className="flex items-center gap-4">
-            <CurrencySwitcher />
-            <ThemeSelector compact showLabels={false} />
-          </div>
-        </div>
-      </div>
-
-      {/* 2. MAIN STOREFRONT NAVBAR */}
+    <header
+      className={`sticky top-0 w-full ${isMobileMenuOpen ? "z-60" : "z-40"}`}
+    >
+      {/* MAIN STOREFRONT NAVBAR */}
       <div className="w-full bg-surface-app/80 backdrop-blur-md border-b border-border-main transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           {/* Left: Brand Logo & Desktop Nav Links */}
@@ -176,10 +194,10 @@ export function Navbar({ onOpenAuthModal }) {
 
             {/* User Account / Auth Section */}
             {isAuthenticated ? (
-              <div className="relative">
+              <div className="relative" ref={userMenuRef}>
                 <button
                   type="button"
-                  onClick={() => setIsUserDropdownOpen(!isUserDropdownOpen)}
+                  onClick={() => setIsUserDropdownOpen((prev) => !prev)}
                   className="h-10 px-2 sm:px-3 rounded-xl flex items-center gap-2 hover:bg-surface-elevated text-text-main text-xs font-semibold border border-border-subtle transition-colors cursor-pointer"
                   aria-label="User Account Menu"
                   aria-expanded={isUserDropdownOpen}
@@ -188,79 +206,136 @@ export function Navbar({ onOpenAuthModal }) {
                   <span className="hidden md:inline max-w-28 truncate">
                     {user?.name || "Account"}
                   </span>
-                  <ChevronDown className="w-3.5 h-3.5 text-text-muted" />
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-text-muted transition-transform duration-200 ${
+                      isUserDropdownOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
 
                 {isUserDropdownOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-30"
-                      onClick={() => setIsUserDropdownOpen(false)}
-                    />
-                    <div className="absolute right-0 mt-2 w-60 p-1.5 rounded-2xl bg-surface-card border border-border-main shadow-2xl z-40 animate-in fade-in zoom-in-95">
-                      <div className="px-3 py-2.5 border-b border-border-subtle flex items-center gap-2.5">
-                        <StorefrontUserAvatar user={user} size="w-8 h-8" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold text-text-main truncate">
-                            {user?.name}
-                          </p>
-                          <p className="text-[11px] text-text-muted truncate mt-0.5">
-                            {user?.email}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="py-1">
-                        <Link
-                          to="/account"
-                          onClick={() => setIsUserDropdownOpen(false)}
-                          className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-text-main hover:bg-surface-elevated transition-colors"
-                        >
-                          <User className="w-4 h-4 text-text-muted" />
-                          <span>Order History & Profile</span>
-                        </Link>
-
-                        {isStaff && (
-                          <Link
-                            to={staffLinkPath}
-                            onClick={() => setIsUserDropdownOpen(false)}
-                            className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-brand-primary font-medium hover:bg-brand-primary/10 transition-colors"
-                          >
-                            {isMerchantAdmin ? (
-                              <ShieldCheck className="w-4 h-4" />
-                            ) : (
-                              <Headphones className="w-4 h-4" />
-                            )}
-                            <span>{staffLinkLabel}</span>
-                          </Link>
-                        )}
-                      </div>
-
-                      <div className="pt-1 border-t border-border-subtle">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsUserDropdownOpen(false);
-                            logout();
-                          }}
-                          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                        >
-                          <LogOut className="w-4 h-4" />
-                          <span>Sign Out</span>
-                        </button>
+                  <div
+                    className="absolute right-0 mt-2 w-68 p-2 rounded-2xl bg-surface-card border border-border-main shadow-2xl z-50 animate-in fade-in zoom-in-95 space-y-1.5"
+                    role="menu"
+                  >
+                    <div className="px-2.5 py-2 border-b border-border-subtle flex items-center gap-2.5">
+                      <StorefrontUserAvatar user={user} size="w-8 h-8" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-text-main truncate">
+                          {user?.name}
+                        </p>
+                        <p className="text-[11px] text-text-muted truncate mt-0.5">
+                          {user?.email}
+                        </p>
                       </div>
                     </div>
-                  </>
+
+                    <div className="py-0.5 space-y-0.5">
+                      <Link
+                        to="/account"
+                        onClick={() => setIsUserDropdownOpen(false)}
+                        className="flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-medium text-text-main hover:bg-surface-elevated transition-colors"
+                      >
+                        <User className="w-4 h-4 text-text-muted" />
+                        <span>Account & Orders</span>
+                      </Link>
+
+                      {isStaff && (
+                        <Link
+                          to={staffLinkPath}
+                          onClick={() => setIsUserDropdownOpen(false)}
+                          className="flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-brand-primary font-medium hover:bg-brand-primary/10 transition-colors"
+                        >
+                          {isMerchantAdmin ? (
+                            <ShieldCheck className="w-4 h-4" />
+                          ) : (
+                            <Headphones className="w-4 h-4" />
+                          )}
+                          <span>{staffLinkLabel}</span>
+                        </Link>
+                      )}
+                    </div>
+
+                    <div className="px-2.5 py-2.5 border-t border-border-subtle space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-text-muted">
+                          Currency
+                        </span>
+                        <CurrencySwitcher />
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-text-muted">
+                          Theme
+                        </span>
+                        <ThemeSelector compact showLabels={false} />
+                      </div>
+                    </div>
+
+                    <div className="pt-1 border-t border-border-subtle">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsUserDropdownOpen(false);
+                          logout();
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-medium text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        <span>Sign Out</span>
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={onOpenAuthModal}
-                className="h-10 px-4 rounded-xl bg-surface-elevated hover:bg-surface-hover text-text-main text-xs font-semibold border border-border-main transition-colors cursor-pointer shadow-xs"
-              >
-                Sign In
-              </button>
+              <div className="flex items-center gap-2">
+                {/* Guest Preferences Dropdown (Desktop) */}
+                <div className="hidden md:block relative" ref={prefsMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setIsPrefsDropdownOpen((prev) => !prev)}
+                    className={`h-10 w-10 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                      isPrefsDropdownOpen
+                        ? "bg-brand-primary/10 text-brand-primary border-brand-primary/40"
+                        : "bg-surface-elevated text-text-muted hover:text-text-main border-border-subtle hover:bg-surface-hover"
+                    }`}
+                    aria-label="Preferences"
+                    aria-expanded={isPrefsDropdownOpen}
+                    title="Currency & Theme"
+                  >
+                    <Settings
+                      className={`w-4 h-4 transition-transform duration-300 ${
+                        isPrefsDropdownOpen ? "rotate-90" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {isPrefsDropdownOpen && (
+                    <div className="absolute right-0 mt-2 w-64 p-3.5 rounded-2xl bg-surface-card border border-border-main shadow-2xl z-50 space-y-3 animate-in fade-in zoom-in-95">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-text-muted">
+                          Currency
+                        </span>
+                        <CurrencySwitcher />
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-text-muted">
+                          Theme
+                        </span>
+                        <ThemeSelector compact showLabels={false} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onOpenAuthModal}
+                  className="h-10 px-4 rounded-xl bg-surface-elevated hover:bg-surface-hover text-text-main text-xs font-semibold border border-border-main transition-colors cursor-pointer shadow-xs"
+                >
+                  Sign In
+                </button>
+              </div>
             )}
 
             {/* Mobile Menu Toggle Button */}

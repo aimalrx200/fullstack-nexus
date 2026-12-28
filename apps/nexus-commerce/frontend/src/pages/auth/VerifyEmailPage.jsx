@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { authApi } from "../../lib/api/authApi";
 import { queryKeys } from "../../lib/api/queryKeys";
+import { AuthManager } from "../../lib/auth/AuthManager";
 import { Button } from "../../components/common/Button";
 
 export function VerifyEmailPage() {
@@ -23,13 +24,14 @@ export function VerifyEmailPage() {
     staleTime: Infinity,
   });
 
-  // Guarded to execute verification update only once
+  // Guarded to execute verification update only once and sync all open tabs
   useEffect(() => {
     if (isSuccess && !hasMarkedVerified.current) {
       hasMarkedVerified.current = true;
       queryClient.setQueryData(queryKeys.auth.me(), (old) =>
         old ? { ...old, isEmailVerified: true } : old,
       );
+      AuthManager.notifyEmailVerified();
     }
   }, [isSuccess, queryClient]);
 

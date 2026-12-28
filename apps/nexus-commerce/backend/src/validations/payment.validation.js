@@ -59,6 +59,7 @@ export const ConfirmStripePaymentSchema = z.object({
   body: z.object({
     orderId: z.string().min(1, "Order ID is required."),
     paymentIntentId: z.string().min(1, "PaymentIntent ID is required."),
+    email: z.string().email().toLowerCase().trim().optional(),
   }),
 });
 
@@ -78,5 +79,6 @@ export const AuthorizeWalletPaymentSchema = z.object({
       .min(4, "MPIN must be at least 4 digits.")
       .max(6, "MPIN cannot exceed 6 digits.")
       .regex(/^\d+$/, "MPIN must contain digits only."),
+    email: z.string().email().toLowerCase().trim().optional(),
   }),
 });

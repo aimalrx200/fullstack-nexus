@@ -12,7 +12,7 @@ import {
   handleJazzCashCallback,
   handleEasypaisaCallback,
 } from "#controllers/payments/webhook.controller.js";
-import { authMiddleware } from "#middlewares/authMiddleware.js";
+import { authMiddleware, optionalAuth } from "#middlewares/authMiddleware.js";
 import { adminMiddleware } from "#middlewares/adminMiddleware.js";
 import { enforceIdempotency } from "#middlewares/idempotency.js";
 import { validate } from "#middlewares/validate.js";
@@ -36,6 +36,7 @@ router.post(
 // Client Direct Stripe 3DS Payment Confirmation
 router.post(
   "/confirm-stripe",
+  optionalAuth,
   validate(ConfirmStripePaymentSchema),
   confirmStripePayment,
 );
@@ -43,6 +44,7 @@ router.post(
 // In-App Mobile Wallet MPIN Authorization
 router.post(
   "/authorize-wallet",
+  optionalAuth,
   validate(AuthorizeWalletPaymentSchema),
   authorizeWalletPayment,
 );

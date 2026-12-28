@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { authApi } from "../lib/api/authApi";
 import { cartApi } from "../lib/api/cartApi";
 import { queryKeys } from "../lib/api/queryKeys";
-import { AuthManager } from "../lib/auth/AuthManager";
+import { AuthManager, clearSessionCache } from "../lib/auth/AuthManager";
 import { STORAGE_KEYS } from "../config/constants";
 import { toast } from "sonner";
 
@@ -106,14 +106,12 @@ export function useAuth() {
   const logoutMutation = useMutation({
     mutationFn: authApi.logout,
     onSuccess: () => {
-      queryClient.clear();
-      queryClient.setQueryData(queryKeys.auth.me(), null);
+      clearSessionCache();
       AuthManager.notifySessionTerminated();
       toast.success("Signed out successfully");
     },
     onError: () => {
-      queryClient.clear();
-      queryClient.setQueryData(queryKeys.auth.me(), null);
+      clearSessionCache();
       AuthManager.notifySessionTerminated();
     },
   });

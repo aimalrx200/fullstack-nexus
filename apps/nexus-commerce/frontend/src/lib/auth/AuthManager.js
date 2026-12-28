@@ -2,6 +2,25 @@ import { AUTH_CHANNELS } from "../../config/constants";
 import { queryClient } from "../../config/queryClient";
 import { queryKeys } from "../api/queryKeys";
 
+const isAuthMeQuery = (queryKey) =>
+  Array.isArray(queryKey) &&
+  queryKey.length === 2 &&
+  queryKey[0] === "auth" &&
+  queryKey[1] === "me";
+
+/**
+ * Clears all cached session data while keeping the ["auth", "me"] query entry
+ * intact so mounted useAuth() observers (RoleGuard, ProtectedRoute, AdminLayout)
+ * stay subscribed and redirect to /login immediately in every tab.
+ */
+export const clearSessionCache = () => {
+  queryClient.cancelQueries();
+  queryClient.removeQueries({
+    predicate: (query) => !isAuthMeQuery(query.queryKey),
+  });
+  queryClient.setQueryData(queryKeys.auth.me(), null);
+};
+
 /**
  * Cross-Tab Session Synchronizer using BroadcastChannel API
  * Ensures logging in or out in one tab instantly updates all other open tabs.
@@ -26,9 +45,12 @@ class AuthManagerSingleton {
           queryClient.invalidateQueries();
         } else if (type === "AUTH_REFRESHED") {
           queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
+        } else if (type === "AUTH_EMAIL_VERIFIED") {
+          queryClient.setQueryData(queryKeys.auth.me(), (old) =>
+            old ? { ...old, isEmailVerified: true } : old,
+          );
         } else if (type === "AUTH_LOGOUT") {
-          queryClient.clear();
-          queryClient.setQueryData(queryKeys.auth.me(), null);
+          clearSessionCache();
         }
         this.listeners.forEach((callback) => {
           try {
@@ -56,6 +78,19 @@ class AuthManagerSingleton {
     if (this.channel) {
       this.channel.postMessage({ type: "AUTH_REFRESHED", payload: null });
     }
+  }
+
+  notifyEmailVerified() {
+    if (this.channel) {
+      this.channel.postMessage({ type: "AUTH_EMAIL_VERIFIED", payload: null });
+    }
+    this.listeners.forEach((callback) => {
+      try {
+        callback("AUTH_EMAIL_VERIFIED", null);
+      } catch (err) {
+        console.error("AuthManager listener callback error:", err);
+      }
+    });
   }
 
   notifySessionTerminated() {

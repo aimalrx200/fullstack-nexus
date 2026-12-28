@@ -52,14 +52,16 @@ export function WalletAuthorizationModal({
     e.preventDefault();
     if (mpin.length < 4 || !order?._id) return;
 
-    await onAuthorize({
+    const succeeded = await onAuthorize({
       orderId: order._id,
       paymentMethod,
       mobileNumber: mobileNumber || order.customerPhone,
       mpin,
     });
 
-    setIsApproved(true);
+    if (succeeded !== false) {
+      setIsApproved(true);
+    }
   };
 
   const minutes = Math.floor(countdown / 60);

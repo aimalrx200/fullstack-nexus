@@ -7,7 +7,12 @@ import {
   releaseInventoryHold,
 } from "#services/inventoryLockService.js";
 import { transitionOrderStatus } from "#services/orderFSMService.js";
-import { broadcastOrderStatusUpdate } from "#websockets/wsBroadcaster.js";
+import {
+  broadcastNewOrder,
+  broadcastOrderStatusUpdate,
+} from "#websockets/wsBroadcaster.js";
+import { waitUntil } from "@vercel/functions";
+import { enqueueJob, JOB_TYPES } from "#services/jobQueue.js";
 import { logger } from "#config/logger.js";
 
 /**
@@ -140,6 +145,17 @@ export const handleStripeWebhook = async (req, res) => {
       // Deduct warehouse stock and clean hold records atomically
       await commitInventoryDeduction(order.items, order.cartId);
 
+      // Broadcast live order & send SMTP receipt once webhook confirms payment first
+      await broadcastNewOrder(order);
+      waitUntil(
+        enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, order).catch((err) =>
+          logger.error({
+            msg: "Order receipt send failed",
+            error: err.message,
+          }),
+        ),
+      );
+
       await PaymentTransaction.findOneAndUpdate(
         { gatewayTransactionId: paymentIntent.id },
         {
@@ -266,6 +282,17 @@ export const handleJazzCashCallback = async (req, res) => {
 
       await commitInventoryDeduction(order.items, order.cartId);
 
+      // Broadcast live order & send SMTP receipt once IPN confirms payment first
+      await broadcastNewOrder(order);
+      waitUntil(
+        enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, order).catch((err) =>
+          logger.error({
+            msg: "Order receipt send failed",
+            error: err.message,
+          }),
+        ),
+      );
+
       await PaymentTransaction.findOneAndUpdate(
         { gatewayTransactionId: verification.transactionId },
         {
@@ -364,6 +391,17 @@ export const handleEasypaisaCallback = async (req, res) => {
       }
 
       await commitInventoryDeduction(order.items, order.cartId);
+
+      // Broadcast live order & send SMTP receipt once IPN confirms payment first
+      await broadcastNewOrder(order);
+      waitUntil(
+        enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, order).catch((err) =>
+          logger.error({
+            msg: "Order receipt send failed",
+            error: err.message,
+          }),
+        ),
+      );
 
       await PaymentTransaction.findOneAndUpdate(
         { gatewayTransactionId: verification.transactionId },

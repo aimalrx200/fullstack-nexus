@@ -245,15 +245,17 @@ export const createOrder = asyncHandler(async (req, res) => {
     idempotencyKey,
   });
 
-  // Emit live order to merchant radar stream — AWAIT so Lambda doesn't freeze
-  await broadcastNewOrder(order);
+  // Emit live order & send receipt email immediately ONLY for Cash on Delivery (COD).
+  // Online gateways (Stripe, JazzCash, Easypaisa) trigger these after payment authorization.
+  if (isCOD) {
+    await broadcastNewOrder(order);
 
-  // Keep serverless function alive until order receipt job finishes without blocking response
-  waitUntil(
-    enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, order).catch((err) =>
-      logger.error({ msg: "Order receipt send failed", error: err.message }),
-    ),
-  );
+    waitUntil(
+      enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, order).catch((err) =>
+        logger.error({ msg: "Order receipt send failed", error: err.message }),
+      ),
+    );
+  }
 
   // Safely delete the checked-out cart document
   await Cart.findByIdAndDelete(cart._id);

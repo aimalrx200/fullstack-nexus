@@ -45,7 +45,7 @@ function CheckoutFormContent() {
   const elements = useElements();
 
   const { cartId, items, totals, clearCart, isCartLoading } = useCart();
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, isEmailVerified, logout } = useAuth();
 
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -290,6 +290,7 @@ function CheckoutFormContent() {
           const confirmRes = await orderApi.confirmStripePayment({
             orderId: createdOrder._id,
             paymentIntentId: paymentIntent.id,
+            email: email.trim().toLowerCase(),
           });
 
           // Resolve final paid order representation
@@ -367,7 +368,10 @@ function CheckoutFormContent() {
   const handleAuthorizeWallet = async (authPayload) => {
     setIsAuthorizingWallet(true);
     try {
-      const res = await orderApi.authorizeWalletPayment(authPayload);
+      const res = await orderApi.authorizeWalletPayment({
+        ...authPayload,
+        email: email.trim().toLowerCase(),
+      });
 
       if (res?.order) {
         queryClient.setQueryData(
@@ -392,11 +396,13 @@ function CheckoutFormContent() {
           `/orders/track/${pendingWalletOrder.orderNumber || pendingWalletOrder._id}`,
         );
       }, 1200);
+      return true;
     } catch (err) {
       toast.error(
         err?.response?.data?.message ||
           "Failed to authorize mobile wallet debit.",
       );
+      return false;
     } finally {
       setIsAuthorizingWallet(false);
     }
@@ -558,9 +564,9 @@ function CheckoutFormContent() {
                   Confirm & Place Order
                 </Button>
               </div>
-              {emailUnverifiedBanner && (
-                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-text-main space-y-2">
-                  <p className="font-semibold text-amber-700 dark:text-amber-400">
+              {emailUnverifiedBanner && !isEmailVerified && (
+                <div className="p-4 rounded-2xl bg-amber-100 dark:bg-amber-900/90 border border-amber-500 dark:border-amber-500/80 text-xs text-amber-950 dark:text-amber-50 space-y-2">
+                  <p className="font-bold text-amber-950 dark:text-amber-100">
                     Please verify your email address before completing checkout.
                   </p>
                   <div className="flex flex-wrap items-center gap-3">

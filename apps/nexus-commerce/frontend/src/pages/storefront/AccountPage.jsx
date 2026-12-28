@@ -13,6 +13,8 @@ import { OrderCardSkeleton } from "../../components/feedback/OrderCardSkeleton";
 import { AddressFormModal } from "../../components/storefront/account/AddressFormModal";
 import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
+import { CurrencySwitcher } from "../../components/common/CurrencySwitcher";
+import { ThemeSelector } from "../../components/common/ThemeSelector";
 import {
   Package,
   MapPin,
@@ -23,6 +25,7 @@ import {
   Building2,
   Briefcase,
   Fingerprint,
+  SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -176,6 +179,32 @@ export function AccountPage() {
               {passkeys.length} PASSKEY(S)
             </Badge>
           )}
+        </div>
+      </div>
+
+      {/* Display Preferences Section */}
+      <div className="p-5 rounded-3xl bg-surface-card border border-border-main flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-0.5">
+          <h2 className="text-sm font-bold text-text-main flex items-center gap-2">
+            <SlidersHorizontal className="w-4 h-4 text-brand-primary" />
+            <span>Display Preferences</span>
+          </h2>
+          <p className="text-xs text-text-muted">
+            Customize your preferred store currency and color theme.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-text-muted">
+              Currency
+            </span>
+            <CurrencySwitcher />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-text-muted">Theme</span>
+            <ThemeSelector showLabels />
+          </div>
         </div>
       </div>
 

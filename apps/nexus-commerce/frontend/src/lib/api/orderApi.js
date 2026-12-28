@@ -25,10 +25,11 @@ export const orderApi = {
     return data;
   },
 
-  confirmStripePayment: async ({ orderId, paymentIntentId }) => {
+  confirmStripePayment: async ({ orderId, paymentIntentId, email }) => {
     const { data } = await apiClient.post("/payments/confirm-stripe", {
       orderId,
       paymentIntentId,
+      ...(email ? { email } : {}),
     });
     return data;
   },
@@ -38,12 +39,14 @@ export const orderApi = {
     paymentMethod,
     mobileNumber,
     mpin,
+    email,
   }) => {
     const { data } = await apiClient.post("/payments/authorize-wallet", {
       orderId,
       paymentMethod,
       mobileNumber,
       mpin,
+      ...(email ? { email } : {}),
     });
     return data;
   },

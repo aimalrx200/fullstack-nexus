@@ -3,9 +3,7 @@
 import axios from "axios";
 import { env } from "../../config/env";
 import { STORAGE_KEYS } from "../../config/constants";
-import { AuthManager } from "../auth/AuthManager";
-import { queryClient } from "../../config/queryClient";
-import { queryKeys } from "./queryKeys";
+import { AuthManager, clearSessionCache } from "../auth/AuthManager";
 import { store } from "../../redux/store";
 import {
   startLoading,
@@ -145,8 +143,7 @@ apiClient.interceptors.response.use(
       isSessionRevoked403(error) &&
       !originalRequest?.url?.includes("/auth/logout")
     ) {
-      queryClient.clear();
-      queryClient.setQueryData(queryKeys.auth.me(), null);
+      clearSessionCache();
       AuthManager.notifySessionTerminated();
       return Promise.reject(error);
     }
@@ -170,8 +167,7 @@ apiClient.interceptors.response.use(
         // Session is dead — clear current tab's cache and broadcast logout so
         // all other tabs sync to logged-out state. Do NOT call
         // invalidateQueries() here (causes /auth/me refetch loop).
-        queryClient.clear();
-        queryClient.setQueryData(queryKeys.auth.me(), null);
+        clearSessionCache();
         AuthManager.notifySessionTerminated();
         return Promise.reject(refreshErr);
       }
