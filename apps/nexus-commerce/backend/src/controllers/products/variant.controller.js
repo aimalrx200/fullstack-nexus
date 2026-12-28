@@ -31,7 +31,7 @@ export const updateVariantStock = asyncHandler(async (req, res) => {
   const variant = await Variant.findByIdAndUpdate(
     variantId,
     { $set: { stock, priceOverrideUSD, priceOverridePKR } },
-    { new: true },
+    { returnDocument: "after" },
   );
 
   return res.status(200).json({ success: true, variant });

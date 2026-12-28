@@ -235,7 +235,7 @@ export const updateProduct = asyncHandler(async (req, res) => {
   const product = await Product.findByIdAndUpdate(
     productId,
     { $set: req.body },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!product) {
     return res
@@ -254,7 +254,7 @@ export const archiveProduct = asyncHandler(async (req, res) => {
   const product = await Product.findByIdAndUpdate(
     productId,
     { $set: { isArchived: true } },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!product) {
     return res

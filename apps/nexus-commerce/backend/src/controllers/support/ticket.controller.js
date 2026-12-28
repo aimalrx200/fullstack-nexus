@@ -76,7 +76,7 @@ export const updateTicketStatus = asyncHandler(async (req, res) => {
         ...(adminNotes && { adminNotes: sanitizeInput(adminNotes) }),
       },
     },
-    { new: true },
+    { returnDocument: "after" },
   );
 
   return res.status(200).json({ success: true, ticket });

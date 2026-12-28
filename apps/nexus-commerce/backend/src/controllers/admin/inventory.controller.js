@@ -124,7 +124,7 @@ export const updateStockOverride = asyncHandler(async (req, res) => {
         }),
       },
     },
-    { new: true },
+    { returnDocument: "after" },
   ).populate("productId");
 
   if (!variant) {
@@ -136,11 +136,7 @@ export const updateStockOverride = asyncHandler(async (req, res) => {
   await cacheStore.del(`stock:${variant._id}`);
   // Guard against populated doc being null (dangling reference)
   if (variant.productId?._id) {
-    await broadcastStockDrop(
-      variant.productId._id,
-      variant._id,
-      variant.stock,
-    );
+    await broadcastStockDrop(variant.productId._id, variant._id, variant.stock);
   }
 
   return res.status(200).json({

@@ -284,7 +284,7 @@ export const sendMessage = asyncHandler(async (req, res) => {
         ? { $inc: { unreadCountAdmin: isNewConversation ? 0 : 1 } }
         : { $set: { unreadCountAdmin: 0 }, $inc: { unreadCountCustomer: 1 } }),
     },
-    { new: true },
+    { returnDocument: "after" },
   ).populate("customerId", "name email avatarUrl");
 
   await broadcastChatMessage(conversation._id, message);
