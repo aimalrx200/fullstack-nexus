@@ -1,7 +1,7 @@
 // apps/nexus-commerce/backend/src/controllers/orders/order.controller.js
 
 import mongoose from "mongoose";
-import { Order, Cart, Coupon } from "#models/index.js";
+import { Order, PendingCheckout, Cart, Coupon } from "#models/index.js";
 import { asyncHandler } from "#utils/asyncHandler.js";
 import { PaymentGatewayFactory } from "#gateways/PaymentGatewayFactory.js";
 import { calculateShippingQuote } from "#services/googleMapsService.js";
@@ -168,10 +168,10 @@ export const createOrder = asyncHandler(async (req, res) => {
     .subtract(discountPKR).value;
   const orderNumber = `NEX-${Date.now().toString().slice(-6)}`;
 
-  // 6. Create Order Record
+  // 6. Create Order Record (COD immediately; online gateways deferred via PendingCheckout)
   const isCOD = paymentMethod === "cod";
 
-  const order = await Order.create({
+  const sharedCheckoutData = {
     orderNumber,
     userId: userId || null,
     guestSessionId: !userId ? guestSessionId || null : null,
@@ -199,14 +199,46 @@ export const createOrder = asyncHandler(async (req, res) => {
       total: isPKR ? grandTotalPKR : grandTotalUSD,
     },
     paymentMethod,
+  };
+
+  if (!isCOD) {
+    const pendingCheckout = await PendingCheckout.create({
+      ...sharedCheckoutData,
+      appliedCouponCode: cart.appliedCoupon?.code || null,
+      status: "pending",
+    });
+
+    const gateway = PaymentGatewayFactory.getAdapter(paymentMethod);
+    const paymentResult = await gateway.initiatePayment({
+      order: pendingCheckout,
+      mobileNumber,
+      idempotencyKey,
+    });
+
+    if (paymentResult?.sessionId) {
+      await PendingCheckout.updateOne(
+        { _id: pendingCheckout._id },
+        { $set: { stripeSessionId: paymentResult.sessionId } },
+      );
+    }
+
+    return res.status(201).json({
+      success: true,
+      isPendingCheckout: true,
+      pendingCheckoutId: pendingCheckout._id,
+      order: pendingCheckout,
+      payment: paymentResult,
+    });
+  }
+
+  const order = await Order.create({
+    ...sharedCheckoutData,
     paymentStatus: "pending",
-    fulfillmentStatus: isCOD ? "confirmed" : "unfulfilled",
+    fulfillmentStatus: "confirmed",
     timeline: [
       {
-        status: isCOD ? "Order Confirmed (COD)" : "Order Created",
-        note: isCOD
-          ? "Booking confirmed via Cash on Delivery. Dispatched for fulfillment."
-          : `Order placed via ${paymentMethod.toUpperCase()}. Awaiting payment confirmation.`,
+        status: "Order Confirmed (COD)",
+        note: "Booking confirmed via Cash on Delivery. Dispatched for fulfillment.",
         triggeredBy: req.user?.name || "customer",
       },
     ],
@@ -214,9 +246,7 @@ export const createOrder = asyncHandler(async (req, res) => {
 
   // 7. Cash on Delivery (COD) Immediate Commitment:
   // Deduct physical warehouse stock immediately and clear the temporary hold
-  if (isCOD) {
-    await commitInventoryDeduction(order.items, cart._id);
-  }
+  await commitInventoryDeduction(order.items, cart._id);
 
   // Atomically increment coupon usage if applied
   if (cart.appliedCoupon?.code) {
@@ -245,17 +275,13 @@ export const createOrder = asyncHandler(async (req, res) => {
     idempotencyKey,
   });
 
-  // Emit live order & send receipt email immediately ONLY for Cash on Delivery (COD).
-  // Online gateways (Stripe, JazzCash, Easypaisa) trigger these after payment authorization.
-  if (isCOD) {
-    await broadcastNewOrder(order);
+  await broadcastNewOrder(order);
 
-    waitUntil(
-      enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, order).catch((err) =>
-        logger.error({ msg: "Order receipt send failed", error: err.message }),
-      ),
-    );
-  }
+  waitUntil(
+    enqueueJob(JOB_TYPES.SEND_ORDER_RECEIPT, order).catch((err) =>
+      logger.error({ msg: "Order receipt send failed", error: err.message }),
+    ),
+  );
 
   // Safely delete the checked-out cart document
   await Cart.findByIdAndDelete(cart._id);

@@ -391,13 +391,15 @@ function CheckoutFormContent() {
       toast.success(
         `${paymentMethod === "jazzcash" ? "JazzCash" : "Easypaisa"} payment authorized!`,
       );
+      const targetOrder = res?.order || pendingWalletOrder;
       idempotencyKeyRef.current = null;
       setIsOrderCompleted(true);
       clearCart();
       setTimeout(() => {
         setIsWalletModalOpen(false);
+        setPendingWalletOrder(null);
         navigate(
-          `/orders/track/${pendingWalletOrder.orderNumber || pendingWalletOrder._id}`,
+          `/orders/track/${targetOrder?.orderNumber || targetOrder?._id}`,
         );
       }, 1200);
       return true;
@@ -647,11 +649,7 @@ function CheckoutFormContent() {
           isOpen={isWalletModalOpen}
           onClose={() => {
             setIsWalletModalOpen(false);
-            if (pendingWalletOrder) {
-              navigate(
-                `/orders/track/${pendingWalletOrder.orderNumber || pendingWalletOrder._id}`,
-              );
-            }
+            setPendingWalletOrder(null);
           }}
           order={pendingWalletOrder}
           paymentMethod={paymentMethod}

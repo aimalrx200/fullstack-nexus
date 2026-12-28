@@ -57,7 +57,7 @@ export const ApplyCouponSchema = z.object({
 // 4. Client Direct Stripe Checkout Session Confirmation Schema
 export const ConfirmStripePaymentSchema = z.object({
   body: z.object({
-    orderId: z.string().min(1, "Order ID is required."),
+    orderId: z.string().min(1).optional(),
     sessionId: z.string().min(1, "Checkout Session ID is required."),
     email: z.string().email().toLowerCase().trim().optional(),
   }),

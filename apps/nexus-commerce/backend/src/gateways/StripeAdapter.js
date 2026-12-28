@@ -74,7 +74,7 @@ export class StripeAdapter extends PaymentGatewayInterface {
       line_items: lineItems,
       customer_email: order.customerEmail,
       metadata: {
-        orderId: order._id.toString(),
+        pendingCheckoutId: order._id.toString(),
         orderNumber: order.orderNumber,
       },
       return_url: `${frontendUrl}/orders/track/${order.orderNumber || order._id}?session_id={CHECKOUT_SESSION_ID}`,

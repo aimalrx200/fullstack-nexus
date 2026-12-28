@@ -1,12 +1,18 @@
 // apps/nexus-commerce/backend/src/controllers/payments/webhook.controller.js
 
 import { PaymentGatewayFactory } from "#gateways/PaymentGatewayFactory.js";
-import { Order, WebhookEvent, PaymentTransaction } from "#models/index.js";
+import {
+  Order,
+  PendingCheckout,
+  WebhookEvent,
+  PaymentTransaction,
+} from "#models/index.js";
 import {
   commitInventoryDeduction,
   releaseInventoryHold,
 } from "#services/inventoryLockService.js";
 import { transitionOrderStatus } from "#services/orderFSMService.js";
+import { finalizePendingCheckout } from "#services/pendingCheckoutService.js";
 import {
   broadcastNewOrder,
   broadcastOrderStatusUpdate,
@@ -68,11 +74,45 @@ export const handleStripeWebhook = async (req, res) => {
   // 3. Event: Checkout Session Completed
   if (event.type === "checkout.session.completed") {
     const session = event.data.object;
-    const { orderId, orderNumber } = session.metadata || {};
+    const { pendingCheckoutId, orderId, orderNumber } = session.metadata || {};
     const transactionId =
       (typeof session.payment_intent === "string"
         ? session.payment_intent
         : session.payment_intent?.id) || session.id;
+
+    // New deferred flow: create the real paid & confirmed Order from PendingCheckout
+    if (pendingCheckoutId) {
+      const { order: finalizedOrder, created } = await finalizePendingCheckout({
+        pendingCheckoutId,
+        stripeSessionId: session.id,
+        gateway: "stripe",
+        transactionId,
+        rawGatewayResponse: session,
+        note: `Payment received via Stripe Checkout (${session.id})`,
+        triggeredBy: "stripe_webhook",
+      });
+
+      await WebhookEvent.updateOne(
+        { _id: webhookEvent._id },
+        { $set: { processed: true } },
+      );
+
+      if (finalizedOrder) {
+        logger.info({
+          msg: created
+            ? "💳 Stripe Checkout Session completed & Order created via webhook"
+            : "Order already finalized via direct confirm; Stripe webhook deduplicated",
+          orderNumber: finalizedOrder.orderNumber,
+          sessionId: session.id,
+        });
+      }
+
+      return res.status(200).json({
+        received: true,
+        ...(finalizedOrder ? { orderNumber: finalizedOrder.orderNumber } : {}),
+        alreadyConfirmed: !created,
+      });
+    }
 
     // Synthetic test events may have empty metadata. Return 200 to stop retries.
     if (!orderId) {
@@ -215,9 +255,30 @@ export const handleStripeWebhook = async (req, res) => {
     event.type === "checkout.session.async_payment_failed"
   ) {
     const session = event.data.object;
-    const { orderId } = session.metadata || {};
+    const { pendingCheckoutId, orderId } = session.metadata || {};
 
-    if (orderId) {
+    if (pendingCheckoutId) {
+      const pending = await PendingCheckout.findOneAndUpdate(
+        { _id: pendingCheckoutId, status: "pending" },
+        { $set: { status: "expired" } },
+        { returnDocument: "after" },
+      );
+
+      if (pending) {
+        const holdSessionId =
+          pending.guestSessionId ||
+          pending.userId?.toString() ||
+          pending._id.toString();
+        await releaseInventoryHold(holdSessionId, pending.cartId);
+
+        logger.warn({
+          msg: "🚨 Pending Stripe Checkout expired/failed; inventory holds released (no Order created)",
+          eventType: event.type,
+          orderNumber: pending.orderNumber,
+          sessionId: session.id,
+        });
+      }
+    } else if (orderId) {
       const order = await Order.findById(orderId);
       if (order && order.paymentStatus !== "paid") {
         const failureReason =

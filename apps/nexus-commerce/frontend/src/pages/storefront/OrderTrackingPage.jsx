@@ -30,15 +30,16 @@ export function OrderTrackingPage() {
     queryKey: orderQueryKey,
     queryFn: () =>
       orderApi.getOrderById(orderId, { email: guestEmail || undefined }),
-    enabled: Boolean(orderId),
+    enabled: Boolean(orderId) && !stripeSessionId,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
 
-  // Finalize Stripe Embedded Checkout Session when redirected back via return_url
+  // Finalize Stripe Embedded Checkout Session when redirected back via return_url.
+  // Runs before fetching the Order so deferred PendingCheckout rows are converted first.
   useEffect(() => {
-    if (!stripeSessionId || !order?._id || hasConfirmedSessionRef.current) {
+    if (!stripeSessionId || hasConfirmedSessionRef.current) {
       return;
     }
 
@@ -46,22 +47,23 @@ export function OrderTrackingPage() {
 
     const finalizeSession = async () => {
       try {
-        if (order.paymentStatus !== "paid") {
-          const confirmRes = await orderApi.confirmStripePayment({
-            orderId: order._id,
-            sessionId: stripeSessionId,
-            email: guestEmail || order.customerEmail,
-          });
-          if (confirmRes?.order) {
-            queryClient.setQueryData(orderQueryKey, confirmRes.order);
-            queryClient.setQueryData(
-              queryKeys.orders.detail(order._id),
-              confirmRes.order,
-            );
-          }
-          clearCart();
-          toast.success("Payment confirmed via Stripe Checkout!");
+        const confirmRes = await orderApi.confirmStripePayment({
+          sessionId: stripeSessionId,
+          email: guestEmail || undefined,
+        });
+        if (confirmRes?.order) {
+          queryClient.setQueryData(orderQueryKey, confirmRes.order);
+          queryClient.setQueryData(
+            queryKeys.orders.detail(confirmRes.order._id),
+            confirmRes.order,
+          );
+          queryClient.setQueryData(
+            queryKeys.orders.detail(confirmRes.order.orderNumber),
+            confirmRes.order,
+          );
         }
+        clearCart();
+        toast.success("Payment confirmed via Stripe Checkout!");
       } catch (err) {
         toast.error(
           err?.response?.data?.message ||
@@ -77,7 +79,6 @@ export function OrderTrackingPage() {
     finalizeSession();
   }, [
     stripeSessionId,
-    order,
     guestEmail,
     queryClient,
     orderQueryKey,
@@ -120,7 +121,7 @@ export function OrderTrackingPage() {
     },
   });
 
-  if (isLoading) {
+  if (isLoading || Boolean(stripeSessionId)) {
     return (
       <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in duration-200">
         <div className="w-full h-80 rounded-2xl bg-surface-card border border-border-main p-6 space-y-4 shimmer-wave overflow-hidden">

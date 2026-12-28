@@ -1,11 +1,12 @@
 // apps/nexus-commerce/backend/src/controllers/payments/payment.controller.js
 
-import { Order, PaymentTransaction } from "#models/index.js";
+import { Order, PendingCheckout, PaymentTransaction } from "#models/index.js";
 import { asyncHandler } from "#utils/asyncHandler.js";
 import { PaymentGatewayFactory } from "#gateways/PaymentGatewayFactory.js";
 import { setIdempotencyRecord } from "#utils/idempotencyStore.js";
 import { commitInventoryDeduction } from "#services/inventoryLockService.js";
 import { transitionOrderStatus } from "#services/orderFSMService.js";
+import { finalizePendingCheckout } from "#services/pendingCheckoutService.js";
 import {
   broadcastNewOrder,
   broadcastOrderStatusUpdate,
@@ -170,7 +171,100 @@ export const getTransactionHistory = asyncHandler(async (req, res) => {
 export const confirmStripePayment = asyncHandler(async (req, res) => {
   const { orderId, sessionId } = req.body;
 
-  const order = await Order.findById(orderId);
+  // 1. Check deferred PendingCheckout first (new flow — Order not created until paid)
+  const pendingCheckout =
+    (orderId
+      ? await PendingCheckout.findById(orderId).catch(() => null)
+      : null) ||
+    (sessionId
+      ? await PendingCheckout.findOne({ stripeSessionId: sessionId })
+      : null);
+
+  if (pendingCheckout) {
+    if (!isOrderPaymentOwner(req, pendingCheckout)) {
+      return res.status(403).json({
+        success: false,
+        message: "Not authorized to confirm this payment.",
+      });
+    }
+
+    const usingRealStripe =
+      env.STRIPE_SECRET_KEY &&
+      env.STRIPE_SECRET_KEY !== "sk_test_placeholder_key";
+
+    let sessionData = { id: sessionId };
+    let transactionId = sessionId;
+
+    if (usingRealStripe) {
+      if (!sessionId || !sessionId.startsWith("cs_")) {
+        return res.status(400).json({
+          success: false,
+          message: "A valid Stripe Checkout Session ID is required.",
+        });
+      }
+      try {
+        const stripeAdapter = PaymentGatewayFactory.getAdapter("stripe");
+        const session = await stripeAdapter.retrieveCheckoutSession(sessionId);
+        if (
+          session.payment_status !== "paid" &&
+          session.status !== "complete"
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: `Checkout Session payment status is ${session.payment_status}. Not authorized.`,
+          });
+        }
+        sessionData = session;
+        transactionId =
+          (typeof session.payment_intent === "string"
+            ? session.payment_intent
+            : session.payment_intent?.id) || session.id;
+      } catch (err) {
+        logger.error({
+          msg: "Stripe Checkout Session retrieve failed",
+          error: err.message,
+        });
+        return res.status(400).json({
+          success: false,
+          message: "Unable to verify Checkout Session with Stripe.",
+        });
+      }
+    }
+
+    const { order: finalizedOrder } = await finalizePendingCheckout({
+      pendingCheckoutId: pendingCheckout._id,
+      stripeSessionId: sessionData.id,
+      gateway: "stripe",
+      transactionId,
+      rawGatewayResponse: sessionData,
+      note: `Payment verified via Stripe Checkout (${sessionData.id})`,
+      triggeredBy: "stripe_direct_confirm",
+    });
+
+    if (!finalizedOrder) {
+      return res.status(409).json({
+        success: false,
+        message: "Checkout session could not be finalized.",
+      });
+    }
+
+    logger.info({
+      msg: "💳 Stripe Checkout Session verified & Order created atomically",
+      orderNumber: finalizedOrder.orderNumber,
+      sessionId: sessionData.id,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Stripe payment verified successfully.",
+      order: finalizedOrder,
+    });
+  }
+
+  // Fallback for legacy orders or payment retry flow
+  const order = orderId
+    ? await Order.findById(orderId).catch(() => null)
+    : null;
   if (!order) {
     return res
       .status(404)
@@ -319,7 +413,70 @@ export const confirmStripePayment = asyncHandler(async (req, res) => {
 export const authorizeWalletPayment = asyncHandler(async (req, res) => {
   const { orderId, paymentMethod, mobileNumber, mpin } = req.body;
 
-  const order = await Order.findById(orderId);
+  // 1. Check deferred PendingCheckout first (new flow — Order not created until MPIN approved)
+  const pendingCheckout = await PendingCheckout.findById(orderId).catch(
+    () => null,
+  );
+
+  if (pendingCheckout) {
+    if (!isOrderPaymentOwner(req, pendingCheckout)) {
+      return res.status(403).json({
+        success: false,
+        message: "Not authorized to confirm this payment.",
+      });
+    }
+
+    const cleanGateway =
+      paymentMethod?.toLowerCase() || pendingCheckout.paymentMethod;
+    if (cleanGateway !== "jazzcash" && cleanGateway !== "easypaisa") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid mobile wallet gateway specified.",
+      });
+    }
+
+    const txnPrefix = cleanGateway === "jazzcash" ? "JC_TXN" : "EP_TXN";
+    const gatewayTxnId = `${txnPrefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
+    const { order: finalizedOrder } = await finalizePendingCheckout({
+      pendingCheckoutId: pendingCheckout._id,
+      gateway: cleanGateway,
+      transactionId: gatewayTxnId,
+      rawGatewayResponse: {
+        type: "mobile_wallet_direct_debit",
+        authorizedPhone: mobileNumber || pendingCheckout.customerPhone,
+        simulatedMPIN: mpin ? "****" : "N/A",
+        gatewayTxnId,
+        settledAt: new Date().toISOString(),
+      },
+      note: `Payment authorized via ${cleanGateway.toUpperCase()} Mobile Wallet (${mobileNumber || pendingCheckout.customerPhone})`,
+      triggeredBy: `${cleanGateway}_wallet_approval`,
+    });
+
+    if (!finalizedOrder) {
+      return res.status(409).json({
+        success: false,
+        message: "Mobile wallet checkout could not be finalized.",
+      });
+    }
+
+    logger.info({
+      msg: `📱 ${cleanGateway.toUpperCase()} mobile wallet payment authorized & Order created`,
+      orderNumber: finalizedOrder.orderNumber,
+      transactionId: gatewayTxnId,
+      amount: finalizedOrder.pricing.total,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `${cleanGateway === "jazzcash" ? "JazzCash" : "Easypaisa"} payment approved successfully!`,
+      order: finalizedOrder,
+      transactionId: gatewayTxnId,
+    });
+  }
+
+  // Fallback for legacy orders or payment retry flow
+  const order = await Order.findById(orderId).catch(() => null);
   if (!order) {
     return res
       .status(404)
