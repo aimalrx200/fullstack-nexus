@@ -1,9 +1,11 @@
 import { AUTH_CHANNELS } from "../../config/constants";
 import { queryClient } from "../../config/queryClient";
+import { queryKeys } from "../api/queryKeys";
 
 /**
  * Cross-Tab Session Synchronizer using BroadcastChannel API
  * Ensures logging in or out in one tab instantly updates all other open tabs.
+ * Cache invalidation/clearing is handled ONCE here per tab (not in every useAuth instance).
  */
 class AuthManagerSingleton {
   constructor() {
@@ -17,10 +19,16 @@ class AuthManagerSingleton {
     if (this.channel) {
       this.channel.onmessage = (event) => {
         const { type, payload } = event.data || {};
-        if (type === "AUTH_LOGIN" || type === "AUTH_REFRESHED") {
+        if (type === "AUTH_LOGIN") {
+          if (payload) {
+            queryClient.setQueryData(queryKeys.auth.me(), payload);
+          }
           queryClient.invalidateQueries();
+        } else if (type === "AUTH_REFRESHED") {
+          queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
         } else if (type === "AUTH_LOGOUT") {
           queryClient.clear();
+          queryClient.setQueryData(queryKeys.auth.me(), null);
         }
         this.listeners.forEach((callback) => {
           try {

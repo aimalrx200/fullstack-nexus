@@ -10,8 +10,8 @@ export const queryClient = new QueryClient({
       staleTime: QUERY_STALE_TIMES.STATIC_CATALOG,
       gcTime: 10 * 60 * 1000,
       // Suppresses intrusive progress bar triggers when switching browser tabs
-      refetchOnWindowFocus: true,
-      refetchOnMount: "always",
+      refetchOnWindowFocus: false,
+      refetchOnMount: true, // respects staleTime instead of ignoring it
       refetchOnReconnect: true,
       retry: (failureCount, error) => {
         const status = error?.response?.status;

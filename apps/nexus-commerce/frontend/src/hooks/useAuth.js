@@ -1,6 +1,6 @@
 // apps/nexus-commerce/frontend/src/hooks/useAuth.js
 
-import { useEffect, useCallback, useRef } from "react";
+import { useEffect, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { authApi } from "../lib/api/authApi";
 import { cartApi } from "../lib/api/cartApi";
@@ -11,6 +11,9 @@ import { toast } from "sonner";
 
 const AUTH_MERGE_COOLDOWN_MS = 5000;
 let activeAuthMergePromise = null;
+// Module-scoped so mounting additional components that call useAuth()
+// doesn't falsely re-broadcast AUTH_LOGIN to every other open tab.
+let lastBroadcastUserId = null;
 
 export function useAuth() {
   const queryClient = useQueryClient();
@@ -70,39 +73,35 @@ export function useAuth() {
     await activeAuthMergePromise;
   }, [queryClient]);
 
-  const prevUserIdRef = useRef(null);
-
   useEffect(() => {
     const currentId = user?._id || null;
 
-    if (currentId && prevUserIdRef.current !== currentId) {
-      // User just logged in (this tab) — merge guest cart + broadcast to other tabs
-      prevUserIdRef.current = currentId;
+    if (currentId && lastBroadcastUserId !== currentId) {
+      // User just logged in (this tab) — merge guest cart + broadcast once to other tabs
+      lastBroadcastUserId = currentId;
       triggerGuestCartMerge();
       AuthManager.notifyLoginSuccess(user);
     }
 
     if (!currentId) {
-      prevUserIdRef.current = null;
+      lastBroadcastUserId = null;
     }
   }, [user, triggerGuestCartMerge]);
 
   useEffect(() => {
     const unsubscribe = AuthManager.subscribe((type, payload) => {
       if (type === "AUTH_LOGIN") {
-        queryClient.setQueryData(queryKeys.auth.me(), payload);
-        queryClient.invalidateQueries();
+        // Prevent echoing AUTH_LOGIN back to the originating tab
+        lastBroadcastUserId = payload?._id || null;
         triggerGuestCartMerge();
       } else if (type === "AUTH_LOGOUT") {
-        queryClient.clear();
-        queryClient.setQueryData(queryKeys.auth.me(), null);
-      } else if (type === "AUTH_REFRESHED") {
-        queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
+        lastBroadcastUserId = null;
       }
+      // Cache set/invalidate/clear is handled once per tab in AuthManager.js
     });
 
     return unsubscribe;
-  }, [queryClient, triggerGuestCartMerge]);
+  }, [triggerGuestCartMerge]);
 
   const logoutMutation = useMutation({
     mutationFn: authApi.logout,
