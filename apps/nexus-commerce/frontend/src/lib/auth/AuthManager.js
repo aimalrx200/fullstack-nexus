@@ -59,9 +59,19 @@ class AuthManagerSingleton {
   }
 
   notifySessionTerminated() {
+    // Broadcast to other tabs
     if (this.channel) {
       this.channel.postMessage({ type: "AUTH_LOGOUT", payload: null });
     }
+    // Also notify current tab subscribers (e.g. reset lastBroadcastUserId in useAuth)
+    // BroadcastChannel.postMessage never fires on the originating tab.
+    this.listeners.forEach((callback) => {
+      try {
+        callback("AUTH_LOGOUT", null);
+      } catch (err) {
+        console.error("AuthManager listener callback error:", err);
+      }
+    });
   }
 }
 

@@ -5,6 +5,7 @@ import { env } from "../../config/env";
 import { STORAGE_KEYS } from "../../config/constants";
 import { AuthManager } from "../auth/AuthManager";
 import { queryClient } from "../../config/queryClient";
+import { queryKeys } from "./queryKeys";
 import { store } from "../../redux/store";
 import {
   startLoading,
@@ -116,6 +117,17 @@ const executeSingleFlightRefresh = async () => {
   return refreshPromise;
 };
 
+const isSessionRevoked403 = (error) => {
+  if (error.response?.status !== 403) return false;
+  const code = error.response?.data?.code;
+  if (code === "EMAIL_NOT_VERIFIED") return false;
+  const msg = String(error.response?.data?.message || "").toLowerCase();
+  return (
+    msg.includes("session revoked") ||
+    msg.includes("session is no longer active")
+  );
+};
+
 // 2. Response Interceptor
 apiClient.interceptors.response.use(
   (response) => {
@@ -125,6 +137,19 @@ apiClient.interceptors.response.use(
   async (error) => {
     handleRequestEnd();
     const originalRequest = error.config;
+
+    // Session revoked (e.g. password reset, role change, admin revoke).
+    // Clear current tab cache immediately so guards redirect to /login,
+    // and broadcast AUTH_LOGOUT to all other open tabs.
+    if (
+      isSessionRevoked403(error) &&
+      !originalRequest?.url?.includes("/auth/logout")
+    ) {
+      queryClient.clear();
+      queryClient.setQueryData(queryKeys.auth.me(), null);
+      AuthManager.notifySessionTerminated();
+      return Promise.reject(error);
+    }
 
     if (
       error.response?.status === 401 &&
@@ -146,6 +171,7 @@ apiClient.interceptors.response.use(
         // all other tabs sync to logged-out state. Do NOT call
         // invalidateQueries() here (causes /auth/me refetch loop).
         queryClient.clear();
+        queryClient.setQueryData(queryKeys.auth.me(), null);
         AuthManager.notifySessionTerminated();
         return Promise.reject(refreshErr);
       }
