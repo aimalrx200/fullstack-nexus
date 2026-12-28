@@ -25,10 +25,10 @@ export const orderApi = {
     return data;
   },
 
-  confirmStripePayment: async ({ orderId, paymentIntentId, email }) => {
+  confirmStripePayment: async ({ orderId, sessionId, email }) => {
     const { data } = await apiClient.post("/payments/confirm-stripe", {
       orderId,
-      paymentIntentId,
+      sessionId,
       ...(email ? { email } : {}),
     });
     return data;

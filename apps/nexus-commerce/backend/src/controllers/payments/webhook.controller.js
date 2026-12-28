@@ -41,43 +41,63 @@ export const handleStripeWebhook = async (req, res) => {
     return res.status(200).json({ received: true, deduplicated: true });
   }
 
-  await WebhookEvent.create({
+  const webhookEvent = await WebhookEvent.create({
     eventId: event.id,
     gateway: "stripe",
     eventType: event.type,
     payload: event.data?.object || event.data,
   });
 
-  // 2. Event: Payment Succeeded
+  // 2. Acknowledge Secondary PaymentIntent Events (Handled via checkout.session.completed)
   if (event.type === "payment_intent.succeeded") {
-    const paymentIntent = event.data.object;
-    const { orderId, orderNumber } = paymentIntent.metadata || {};
+    logger.info({
+      msg: "Stripe payment_intent.succeeded acknowledged — handled via checkout.session.completed",
+      eventId: event.id,
+      paymentIntentId: event.data?.object?.id,
+    });
+    await WebhookEvent.updateOne(
+      { _id: webhookEvent._id },
+      { $set: { processed: true } },
+    );
+    return res.status(200).json({
+      received: true,
+      handledVia: "checkout.session.completed",
+    });
+  }
 
-    // ⚡ Synthetic test events (like `stripe trigger`) have metadata: {} and no
-    // orderId. Return 200 so Stripe marks the delivery as success and stops
-    // retrying — we don't want to process them.
+  // 3. Event: Checkout Session Completed
+  if (event.type === "checkout.session.completed") {
+    const session = event.data.object;
+    const { orderId, orderNumber } = session.metadata || {};
+    const transactionId =
+      (typeof session.payment_intent === "string"
+        ? session.payment_intent
+        : session.payment_intent?.id) || session.id;
+
+    // Synthetic test events may have empty metadata. Return 200 to stop retries.
     if (!orderId) {
       logger.info({
-        msg: "Stripe payment_intent.succeeded ignored — no orderId in metadata (likely a test trigger)",
-        paymentIntentId: paymentIntent.id,
-        amount: paymentIntent.amount,
-        currency: paymentIntent.currency,
+        msg: "Stripe checkout.session.completed ignored — no orderId in metadata",
+        sessionId: session.id,
       });
+      await WebhookEvent.updateOne(
+        { _id: webhookEvent._id },
+        { $set: { processed: true } },
+      );
       return res.status(200).json({ received: true, ignored: "no orderId" });
     }
 
     const existingOrder = await Order.findById(orderId);
     if (!existingOrder) {
-      // Return 200 so Stripe stops retrying — the order legitimately doesn't exist.
-      // If this happens on a real payment, we want to know via the log, not via
-      // infinite retries.
       logger.warn({
-        msg: "Stripe payment_intent.succeeded — order not found",
+        msg: "Stripe checkout.session.completed — order not found",
         orderId,
-        paymentIntentId: paymentIntent.id,
-        amount: paymentIntent.amount,
-        currency: paymentIntent.currency,
+        sessionId: session.id,
       });
+      await WebhookEvent.updateOne(
+        { _id: webhookEvent._id },
+        { $set: { processed: true } },
+      );
       return res
         .status(200)
         .json({ received: true, ignored: "order not found" });
@@ -85,14 +105,13 @@ export const handleStripeWebhook = async (req, res) => {
 
     if (existingOrder.paymentStatus === "paid") {
       logger.info({
-        msg: "Order already confirmed via direct confirm; webhook deduplicated",
+        msg: "Order already confirmed; Stripe webhook deduplicated",
         orderNumber: existingOrder.orderNumber,
-        paymentIntentId: paymentIntent.id,
+        sessionId: session.id,
       });
 
-      // Ensure transaction record is upserted idempotently
       await PaymentTransaction.findOneAndUpdate(
-        { gatewayTransactionId: paymentIntent.id },
+        { gatewayTransactionId: transactionId },
         {
           $setOnInsert: {
             orderId: existingOrder._id,
@@ -101,10 +120,15 @@ export const handleStripeWebhook = async (req, res) => {
             amount: existingOrder.pricing.total,
             currency: existingOrder.pricing.currency,
             status: "success",
-            rawGatewayResponse: paymentIntent,
+            rawGatewayResponse: session,
           },
         },
         { upsert: true, returnDocument: "after" },
+      );
+
+      await WebhookEvent.updateOne(
+        { _id: webhookEvent._id },
+        { $set: { processed: true } },
       );
 
       return res.status(200).json({ received: true, alreadyConfirmed: true });
@@ -122,13 +146,13 @@ export const handleStripeWebhook = async (req, res) => {
         await transitionOrderStatus({
           orderId: order._id,
           targetStatus: "confirmed",
-          note: `Payment authorized via Stripe (${paymentIntent.id})`,
+          note: `Payment received via Stripe Checkout (${session.id})`,
           triggeredBy: "stripe_webhook",
         });
       } else {
         order.timeline.push({
           status: "PAID",
-          note: `Payment authorized via Stripe (${paymentIntent.id})`,
+          note: `Payment received via Stripe Checkout (${session.id})`,
           timestamp: new Date(),
           triggeredBy: "stripe_webhook",
         });
@@ -157,7 +181,7 @@ export const handleStripeWebhook = async (req, res) => {
       );
 
       await PaymentTransaction.findOneAndUpdate(
-        { gatewayTransactionId: paymentIntent.id },
+        { gatewayTransactionId: transactionId },
         {
           $setOnInsert: {
             orderId: order._id,
@@ -166,43 +190,81 @@ export const handleStripeWebhook = async (req, res) => {
             amount: order.pricing.total,
             currency: order.pricing.currency,
             status: "success",
-            rawGatewayResponse: paymentIntent,
+            rawGatewayResponse: session,
           },
         },
         { upsert: true, returnDocument: "after" },
       );
 
       logger.info({
-        msg: "💳 Stripe payment processed & stock deducted atomically via webhook",
+        msg: "💳 Stripe Checkout Session completed & stock deducted atomically via webhook",
         orderNumber: order.orderNumber,
-        paymentIntentId: paymentIntent.id,
+        sessionId: session.id,
       });
     }
+
+    await WebhookEvent.updateOne(
+      { _id: webhookEvent._id },
+      { $set: { processed: true } },
+    );
   }
 
-  // 3. Event: Payment Failed
-  if (event.type === "payment_intent.payment_failed") {
-    const paymentIntent = event.data.object;
-    const { orderId } = paymentIntent.metadata || {};
+  // 4. Events: Checkout Session Expired or Async Payment Failed
+  if (
+    event.type === "checkout.session.expired" ||
+    event.type === "checkout.session.async_payment_failed"
+  ) {
+    const session = event.data.object;
+    const { orderId } = session.metadata || {};
 
-    const order = await Order.findById(orderId);
-    if (order && order.paymentStatus !== "paid") {
-      order.paymentStatus = "failed";
-      order.timeline.push({
-        status: "PAYMENT_FAILED",
-        note: `Stripe payment declined: ${paymentIntent.last_payment_error?.message || "Card authentication failed"}`,
-        timestamp: new Date(),
-        triggeredBy: "stripe_webhook",
-      });
-      await order.save();
+    if (orderId) {
+      const order = await Order.findById(orderId);
+      if (order && order.paymentStatus !== "paid") {
+        const failureReason =
+          event.type === "checkout.session.expired"
+            ? "Stripe Checkout Session expired before payment completed."
+            : "Stripe async payment failed.";
 
-      await releaseInventoryHold(order._id.toString(), order.cartId);
+        order.paymentStatus = "failed";
+        order.timeline.push({
+          status: "PAYMENT_FAILED",
+          note: `${failureReason} (${session.id})`,
+          timestamp: new Date(),
+          triggeredBy: "stripe_webhook",
+        });
+        await order.save();
 
-      logger.warn({
-        msg: "🚨 Stripe payment failed; inventory holds released",
-        orderNumber: order.orderNumber,
-      });
+        if (order.fulfillmentStatus === "unfulfilled") {
+          await transitionOrderStatus({
+            orderId: order._id,
+            targetStatus: "cancelled",
+            note: failureReason,
+            triggeredBy: "stripe_webhook",
+          });
+        } else {
+          broadcastOrderStatusUpdate(
+            order._id,
+            order.fulfillmentStatus,
+            order.timeline,
+            order.paymentStatus,
+          );
+        }
+
+        await releaseInventoryHold(order._id.toString(), order.cartId);
+
+        logger.warn({
+          msg: "🚨 Stripe Checkout Session failed/expired; inventory holds released",
+          eventType: event.type,
+          orderNumber: order.orderNumber,
+          sessionId: session.id,
+        });
+      }
     }
+
+    await WebhookEvent.updateOne(
+      { _id: webhookEvent._id },
+      { $set: { processed: true } },
+    );
   }
 
   return res.status(200).json({ received: true });

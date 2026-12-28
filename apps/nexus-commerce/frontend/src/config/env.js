@@ -20,7 +20,9 @@ try {
   parsedEnv = envSchema.parse({
     VITE_API_URL: import.meta.env.VITE_API_URL || "/api/v1",
     VITE_SOCKET_URL: import.meta.env.VITE_SOCKET_URL,
-    VITE_STRIPE_PUBLIC_KEY: import.meta.env.VITE_STRIPE_PUBLIC_KEY,
+    VITE_STRIPE_PUBLIC_KEY:
+      import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY ||
+      import.meta.env.VITE_STRIPE_PUBLIC_KEY,
     VITE_GOOGLE_MAPS_API_KEY: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
     VITE_GOOGLE_CLIENT_ID: import.meta.env.VITE_GOOGLE_CLIENT_ID,
     VITE_APP_ENV:

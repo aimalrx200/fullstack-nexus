@@ -1,6 +1,6 @@
 import React from "react";
 import { CreditCard, Smartphone, Banknote, ShieldCheck } from "lucide-react";
-import { StripeCardElement } from "./StripeCardElement";
+import { StripeCheckoutElement } from "./StripeCheckoutElement";
 import { JazzCashWalletForm } from "./JazzCashWalletForm";
 import { EasypaisaWalletForm } from "./EasypaisaWalletForm";
 import { CODConfirmation } from "./CODConfirmation";
@@ -13,6 +13,9 @@ export function PaymentSelector({
   totalUSD,
   totalPKR,
   errors = {},
+  stripeClientSecret = null,
+  onStripeActionsReady,
+  onStripeError,
 }) {
   const GATEWAYS = [
     {
@@ -104,7 +107,13 @@ export function PaymentSelector({
 
       {/* Selected Gateway Form View */}
       <div className="pt-2">
-        {selectedMethod === "stripe" && <StripeCardElement />}
+        {selectedMethod === "stripe" && (
+          <StripeCheckoutElement
+            clientSecret={stripeClientSecret}
+            onActionsReady={onStripeActionsReady}
+            onError={onStripeError}
+          />
+        )}
         {selectedMethod === "jazzcash" && (
           <JazzCashWalletForm
             mobileNumber={mobileNumber}

@@ -1,6 +1,5 @@
 // apps/nexus-commerce/backend/src/controllers/payments/payment.controller.js
 
-import Stripe from "stripe";
 import { Order, PaymentTransaction } from "#models/index.js";
 import { asyncHandler } from "#utils/asyncHandler.js";
 import { PaymentGatewayFactory } from "#gateways/PaymentGatewayFactory.js";
@@ -15,10 +14,6 @@ import { waitUntil } from "@vercel/functions";
 import { enqueueJob, JOB_TYPES } from "#services/jobQueue.js";
 import env from "#config/env.js";
 import { logger } from "#config/logger.js";
-
-const stripe = new Stripe(env.STRIPE_SECRET_KEY, {
-  typescript: false,
-});
 
 const isOrderPaymentOwner = (req, order) => {
   if (order.userId) {
@@ -169,11 +164,11 @@ export const getTransactionHistory = asyncHandler(async (req, res) => {
 });
 
 /**
- * Direct Client Stripe Payment Confirmation
+ * Direct Client Stripe Checkout Session Confirmation
  * POST /api/v1/payments/confirm-stripe
  */
 export const confirmStripePayment = asyncHandler(async (req, res) => {
-  const { orderId, paymentIntentId } = req.body;
+  const { orderId, sessionId } = req.body;
 
   const order = await Order.findById(orderId);
   if (!order) {
@@ -197,34 +192,43 @@ export const confirmStripePayment = asyncHandler(async (req, res) => {
     });
   }
 
-  // 1. Verify PaymentIntent with Stripe API
+  // 1. Verify Checkout Session with Stripe API via StripeAdapter
   const usingRealStripe =
     env.STRIPE_SECRET_KEY &&
     env.STRIPE_SECRET_KEY !== "sk_test_placeholder_key";
 
-  let paymentIntentData = { id: paymentIntentId || `pi_mock_${Date.now()}` };
+  let sessionData = { id: sessionId };
+  let transactionId = sessionId;
 
   if (usingRealStripe) {
-    if (!paymentIntentId || paymentIntentId.startsWith("pi_mock_")) {
+    if (!sessionId || !sessionId.startsWith("cs_")) {
       return res.status(400).json({
         success: false,
-        message: "A valid Stripe PaymentIntent is required.",
+        message: "A valid Stripe Checkout Session ID is required.",
       });
     }
     try {
-      const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
-      if (intent.status !== "succeeded") {
+      const stripeAdapter = PaymentGatewayFactory.getAdapter("stripe");
+      const session = await stripeAdapter.retrieveCheckoutSession(sessionId);
+      if (session.payment_status !== "paid" && session.status !== "complete") {
         return res.status(400).json({
           success: false,
-          message: `Payment status is ${intent.status}. Not authorized.`,
+          message: `Checkout Session payment status is ${session.payment_status}. Not authorized.`,
         });
       }
-      paymentIntentData = intent;
+      sessionData = session;
+      transactionId =
+        (typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : session.payment_intent?.id) || session.id;
     } catch (err) {
-      logger.error({ msg: "Stripe retrieve failed", error: err.message });
+      logger.error({
+        msg: "Stripe Checkout Session retrieve failed",
+        error: err.message,
+      });
       return res.status(400).json({
         success: false,
-        message: "Unable to verify payment with Stripe.",
+        message: "Unable to verify Checkout Session with Stripe.",
       });
     }
   }
@@ -237,7 +241,7 @@ export const confirmStripePayment = asyncHandler(async (req, res) => {
       $push: {
         timeline: {
           status: "CONFIRMED",
-          note: `Payment verified via Stripe (${paymentIntentData.id})`,
+          note: `Payment verified via Stripe Checkout (${sessionData.id})`,
           timestamp: new Date(),
           triggeredBy: "stripe_direct_confirm",
         },
@@ -252,7 +256,7 @@ export const confirmStripePayment = asyncHandler(async (req, res) => {
     await transitionOrderStatus({
       orderId: activeOrder._id,
       targetStatus: "confirmed",
-      note: `Payment verified via Stripe (${paymentIntentData.id})`,
+      note: `Payment verified via Stripe Checkout (${sessionData.id})`,
       triggeredBy: "stripe_direct_confirm",
     });
   }
@@ -280,7 +284,7 @@ export const confirmStripePayment = asyncHandler(async (req, res) => {
 
   // 5. Record transaction in database ledger with IDEMPOTENT UPSERT
   await PaymentTransaction.findOneAndUpdate(
-    { gatewayTransactionId: paymentIntentData.id },
+    { gatewayTransactionId: transactionId },
     {
       $setOnInsert: {
         orderId: activeOrder._id,
@@ -289,16 +293,16 @@ export const confirmStripePayment = asyncHandler(async (req, res) => {
         amount: activeOrder.pricing.total,
         currency: activeOrder.pricing.currency,
         status: "success",
-        rawGatewayResponse: paymentIntentData,
+        rawGatewayResponse: sessionData,
       },
     },
     { upsert: true, returnDocument: "after" },
   );
 
   logger.info({
-    msg: "💳 Stripe payment verified & warehouse stock committed atomically",
+    msg: "💳 Stripe Checkout Session verified & warehouse stock committed atomically",
     orderNumber: activeOrder.orderNumber,
-    paymentIntentId: paymentIntentData.id,
+    sessionId: sessionData.id,
   });
 
   return res.status(200).json({

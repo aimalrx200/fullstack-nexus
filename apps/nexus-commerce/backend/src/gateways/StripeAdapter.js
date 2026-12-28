@@ -7,12 +7,14 @@ import currency from "currency.js";
 import { logger } from "#config/logger.js";
 
 const stripe = new Stripe(env.STRIPE_SECRET_KEY, {
+  apiVersion: "2026-12-16.endive",
   typescript: false,
 });
 
 export class StripeAdapter extends PaymentGatewayInterface {
   /**
-   * Initiates payment with Stripe by creating a PaymentIntent.
+   * Initiates payment with Stripe by creating an Embedded Checkout Session
+   * (ui_mode: 'elements') for use with initCheckoutElementsSdk on the client.
    */
   async initiatePayment({ order, idempotencyKey }) {
     if (
@@ -24,36 +26,95 @@ export class StripeAdapter extends PaymentGatewayInterface {
       });
     }
 
-    // Precise integer cents calculation (e.g. $14.99 -> 1499 cents)
-    const amountInCents = currency(order.pricing.total).multiply(100).value;
+    const currencyCode = (order.pricing.currency || "USD").toLowerCase();
+    const isPKR = currencyCode === "pkr";
+    const frontendUrl = (
+      process.env.FRONTEND_URL ||
+      env.CLIENT_URL ||
+      "http://localhost:5173"
+    ).replace(/\/$/, "");
 
-    const paymentIntent = await stripe.paymentIntents.create(
-      {
-        amount: Math.round(amountInCents),
-        currency: order.pricing.currency.toLowerCase(),
-        description: `Nexus Commerce Order #${order.orderNumber}`,
-        receipt_email: order.customerEmail,
-        metadata: {
-          orderId: order._id.toString(),
-          orderNumber: order.orderNumber,
-          customerPhone: order.customerPhone || "",
+    const lineItems = (order.items || []).map((item) => {
+      const unitAmount = isPKR
+        ? currency(item.unitPricePKR || item.unitPriceUSD * 280).multiply(100)
+            .value
+        : currency(item.unitPriceUSD).multiply(100).value;
+
+      return {
+        price_data: {
+          currency: currencyCode,
+          product_data: {
+            name: item.title || "Nexus Commerce Item",
+            ...(item.variantTitle ? { description: item.variantTitle } : {}),
+            ...(item.image ? { images: [item.image] } : {}),
+          },
+          unit_amount: Math.round(unitAmount),
         },
-        automatic_payment_methods: { enabled: true },
+        quantity: Math.max(1, Number(item.quantity) || 1),
+      };
+    });
+
+    const shippingFee = Number(order.pricing.shippingFee || 0);
+    if (shippingFee > 0) {
+      lineItems.push({
+        price_data: {
+          currency: currencyCode,
+          product_data: {
+            name: "Shipping & Handling",
+          },
+          unit_amount: Math.round(currency(shippingFee).multiply(100).value),
+        },
+        quantity: 1,
+      });
+    }
+
+    const sessionParams = {
+      mode: "payment",
+      ui_mode: "elements",
+      line_items: lineItems,
+      customer_email: order.customerEmail,
+      metadata: {
+        orderId: order._id.toString(),
+        orderNumber: order.orderNumber,
       },
+      return_url: `${frontendUrl}/orders/track/${order.orderNumber || order._id}?session_id={CHECKOUT_SESSION_ID}`,
+    };
+
+    const discountAmount = Number(order.pricing.discount || 0);
+    if (discountAmount > 0) {
+      const coupon = await stripe.coupons.create({
+        amount_off: Math.round(currency(discountAmount).multiply(100).value),
+        currency: currencyCode,
+        duration: "once",
+        name: `Order #${order.orderNumber} Discount`,
+      });
+      sessionParams.discounts = [{ coupon: coupon.id }];
+    }
+
+    const session = await stripe.checkout.sessions.create(
+      sessionParams,
       idempotencyKey
-        ? { idempotencyKey: `stripe_${idempotencyKey}` }
+        ? { idempotencyKey: `stripe_session_${idempotencyKey}` }
         : undefined,
     );
 
     return {
       success: true,
       gateway: "stripe",
-      clientSecret: paymentIntent.client_secret,
-      transactionId: paymentIntent.id,
-      status: paymentIntent.status === "succeeded" ? "paid" : "initiated",
+      sessionId: session.id,
+      clientSecret: session.client_secret,
+      transactionId: session.id,
+      status: session.payment_status === "paid" ? "paid" : "initiated",
       message:
-        "Stripe PaymentIntent created. Complete 3D-Secure payment on client.",
+        "Stripe Checkout Session created. Complete payment in the embedded form.",
     };
+  }
+
+  /**
+   * Retrieves a Checkout Session from Stripe by ID.
+   */
+  async retrieveCheckoutSession(sessionId) {
+    return stripe.checkout.sessions.retrieve(sessionId);
   }
 
   /**
@@ -66,7 +127,6 @@ export class StripeAdapter extends PaymentGatewayInterface {
       !env.STRIPE_WEBHOOK_SECRET ||
       env.STRIPE_WEBHOOK_SECRET === "whsec_placeholder_webhook_secret";
 
-    // ⚡ Dev/Test Mock Support: If using mock signature or placeholder secret in development
     if (
       isDev &&
       (isPlaceholderSecret || signatureHeader?.includes("mock_signature"))
@@ -93,7 +153,6 @@ export class StripeAdapter extends PaymentGatewayInterface {
       throw new Error("Missing stripe-signature header.");
     }
 
-    // Cryptographic validation using official Stripe SDK
     return stripe.webhooks.constructEvent(
       rawBodyBuffer,
       signatureHeader,
@@ -103,12 +162,22 @@ export class StripeAdapter extends PaymentGatewayInterface {
 
   /**
    * Processes a refund back to the customer's card.
+   * Accepts either a Checkout Session ID (cs_...) or a PaymentIntent ID (pi_...).
    */
   async processRefund(transactionId, amount, reason = "requested_by_customer") {
+    let paymentIntentId = transactionId;
+    if (typeof transactionId === "string" && transactionId.startsWith("cs_")) {
+      const session = await stripe.checkout.sessions.retrieve(transactionId);
+      paymentIntentId =
+        typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : session.payment_intent?.id;
+    }
+
     const amountInCents = currency(amount).multiply(100).value;
 
     const refund = await stripe.refunds.create({
-      payment_intent: transactionId,
+      payment_intent: paymentIntentId,
       amount: Math.round(amountInCents),
       reason: reason === "fraudulent" ? "fraudulent" : "requested_by_customer",
     });

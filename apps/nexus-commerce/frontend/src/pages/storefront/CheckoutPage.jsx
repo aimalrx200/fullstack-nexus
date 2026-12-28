@@ -1,14 +1,7 @@
 // apps/nexus-commerce/frontend/src/pages/storefront/CheckoutPage.jsx
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router";
-import { loadStripe } from "@stripe/stripe-js";
-import {
-  Elements,
-  useStripe,
-  useElements,
-  CardElement,
-} from "@stripe/react-stripe-js";
 import { CheckoutStepper } from "../../components/storefront/checkout/CheckoutStepper";
 import { AddressAutocomplete } from "../../components/storefront/checkout/AddressAutocomplete";
 import { DeliveryPinMap } from "../../components/storefront/checkout/DeliveryPinMap";
@@ -34,15 +27,9 @@ import { queryKeys } from "../../lib/api/queryKeys";
 import { CheckoutPageSkeleton } from "../../components/feedback/CheckoutPageSkeleton";
 import { EmptyState } from "../../components/feedback/EmptyState";
 
-const stripePromise = loadStripe(
-  import.meta.env.VITE_STRIPE_PUBLIC_KEY || "pk_test_placeholder_key",
-);
-
 function CheckoutFormContent() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const stripe = useStripe();
-  const elements = useElements();
 
   const { cartId, items, totals, clearCart, isCartLoading } = useCart();
   const { user, isAuthenticated, isEmailVerified, logout } = useAuth();
@@ -114,6 +101,18 @@ function CheckoutFormContent() {
   const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
   const [isAuthorizingWallet, setIsAuthorizingWallet] = useState(false);
   const [isOrderCompleted, setIsOrderCompleted] = useState(false);
+
+  // Embedded Stripe Checkout Sessions State (ui_mode: 'elements')
+  const [stripeSession, setStripeSession] = useState(null); // { order, clientSecret, sessionId }
+  const [stripeActions, setStripeActions] = useState(null);
+
+  const handleStripeActionsReady = useCallback((actions) => {
+    setStripeActions(actions || null);
+  }, []);
+
+  const handleStripeError = useCallback((msg) => {
+    if (msg) toast.error(msg);
+  }, []);
 
   // Stored in ref and generated only inside event handler (keeps render 100% pure)
   const idempotencyKeyRef = useRef(null);
@@ -188,6 +187,73 @@ function CheckoutFormContent() {
   const handlePlaceOrder = async () => {
     if (isSubmitting) return;
 
+    // 2. If Stripe Checkout Elements session is already initialized, confirm via actions.confirm()
+    if (paymentMethod === "stripe" && stripeSession?.clientSecret) {
+      if (!stripeActions) {
+        toast.info("Payment form is still initializing. Please wait a moment.");
+        return;
+      }
+
+      setIsSubmitting(true);
+      try {
+        const result = await stripeActions.confirm();
+
+        if (result?.type === "error") {
+          toast.error(
+            result.error?.message ||
+              "Card verification failed. Please check your details.",
+          );
+          setIsSubmitting(false);
+          return;
+        }
+
+        // If confirm() completes without redirecting, verify session on backend immediately
+        const confirmRes = await orderApi.confirmStripePayment({
+          orderId: stripeSession.order._id,
+          sessionId: stripeSession.sessionId,
+          email: email.trim().toLowerCase(),
+        });
+
+        const paidOrder = confirmRes?.order || {
+          ...stripeSession.order,
+          paymentStatus: "paid",
+          fulfillmentStatus:
+            confirmRes?.order?.fulfillmentStatus || "confirmed",
+        };
+
+        queryClient.setQueryData(
+          queryKeys.orders.detail(stripeSession.order._id),
+          paidOrder,
+        );
+        queryClient.setQueryData(
+          queryKeys.orders.detail(stripeSession.order.orderNumber),
+          paidOrder,
+        );
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.orders.detail(stripeSession.order._id),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.orders.detail(stripeSession.order.orderNumber),
+        });
+
+        toast.success("Payment authorized with Stripe Checkout!");
+        idempotencyKeyRef.current = null;
+        setIsOrderCompleted(true);
+        clearCart();
+        navigate(
+          `/orders/track/${stripeSession.order.orderNumber || stripeSession.order._id}`,
+        );
+      } catch (err) {
+        toast.error(
+          err?.response?.data?.message ||
+            err?.message ||
+            "Payment confirmation failed.",
+        );
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
     if (!validateDeliveryDetails()) {
       setStep(1);
       return;
@@ -249,83 +315,21 @@ function CheckoutFormContent() {
       const createdOrder = data.order;
       const paymentInfo = data.payment;
 
-      // 2. Handle Stripe Gateway
+      // 2. Handle Stripe Embedded Checkout Session (ui_mode: 'elements')
       if (paymentMethod === "stripe") {
-        if (!stripe || !elements) {
-          throw new Error("Stripe engine is initializing. Please try again.");
-        }
-
-        const cardElement = elements.getElement(CardElement);
-        if (!cardElement) {
-          throw new Error("Credit card input element not found.");
-        }
-
-        const { error: stripeError, paymentIntent } =
-          await stripe.confirmCardPayment(paymentInfo.clientSecret, {
-            payment_method: {
-              card: cardElement,
-              billing_details: {
-                name: recipientName.trim(),
-                email: email.trim().toLowerCase(),
-                phone: phone.trim(),
-                address: {
-                  postal_code: postalCode.trim(),
-                  city: city.trim(),
-                  state: state.trim(),
-                  line1: street.trim(),
-                  country: "PK",
-                },
-              },
-            },
-          });
-
-        if (stripeError) {
-          toast.error(stripeError.message || "Card verification failed.");
-          setIsSubmitting(false);
-          return;
-        }
-
-        if (paymentIntent && paymentIntent.status === "succeeded") {
-          // Immediately confirm on backend and get the updated order object
-          const confirmRes = await orderApi.confirmStripePayment({
-            orderId: createdOrder._id,
-            paymentIntentId: paymentIntent.id,
-            email: email.trim().toLowerCase(),
-          });
-
-          // Resolve final paid order representation
-          const paidOrder = confirmRes?.order || {
-            ...createdOrder,
-            paymentStatus: "paid",
-            fulfillmentStatus:
-              confirmRes?.order?.fulfillmentStatus || "confirmed",
-          };
-
-          // ⚡ CRITICAL FIX: Synchronize React Query cache so TrackingPage sees 'paid' immediately
-          queryClient.setQueryData(
-            queryKeys.orders.detail(createdOrder._id),
-            paidOrder,
+        if (!paymentInfo?.clientSecret) {
+          throw new Error(
+            "Stripe Checkout Session did not return a client secret.",
           );
-          queryClient.setQueryData(
-            queryKeys.orders.detail(createdOrder.orderNumber),
-            paidOrder,
-          );
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.orders.detail(createdOrder._id),
-          });
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.orders.detail(createdOrder.orderNumber),
-          });
-
-          toast.success("Payment authorized with Stripe 3D-Secure!");
         }
 
-        idempotencyKeyRef.current = null;
-        setIsOrderCompleted(true);
-        clearCart();
-        navigate(
-          `/orders/track/${createdOrder?.orderNumber || createdOrder?._id}`,
-        );
+        setStripeSession({
+          order: createdOrder,
+          clientSecret: paymentInfo.clientSecret,
+          sessionId: paymentInfo.sessionId || paymentInfo.transactionId,
+        });
+        setIsSubmitting(false);
+        return;
       } else if (
         paymentMethod === "jazzcash" ||
         paymentMethod === "easypaisa"
@@ -413,6 +417,7 @@ function CheckoutFormContent() {
     !isSubmitting &&
     !isWalletModalOpen &&
     !pendingWalletOrder &&
+    !stripeSession &&
     !isOrderCompleted
   ) {
     return (
@@ -541,6 +546,9 @@ function CheckoutFormContent() {
                 onMobileNumberChange={setMobileNumber}
                 totalUSD={totals.totalUSD}
                 totalPKR={totals.totalPKR}
+                stripeClientSecret={stripeSession?.clientSecret || null}
+                onStripeActionsReady={handleStripeActionsReady}
+                onStripeError={handleStripeError}
               />
 
               <div className="flex gap-3">
@@ -556,12 +564,22 @@ function CheckoutFormContent() {
                   variant="luxury"
                   size="lg"
                   icon={ShieldCheck}
-                  disabled={isSubmitting || items.length === 0}
+                  disabled={
+                    isSubmitting ||
+                    (items.length === 0 && !stripeSession) ||
+                    (paymentMethod === "stripe" &&
+                      Boolean(stripeSession?.clientSecret) &&
+                      !stripeActions)
+                  }
                   isLoading={isSubmitting}
                   onClick={handlePlaceOrder}
                   className="flex-1 font-bold shadow-lg shadow-indigo-500/25"
                 >
-                  Confirm & Place Order
+                  {paymentMethod === "stripe"
+                    ? stripeSession?.clientSecret
+                      ? "Pay & Complete Order"
+                      : "Continue to Secure Payment"
+                    : "Confirm & Place Order"}
                 </Button>
               </div>
               {emailUnverifiedBanner && !isEmailVerified && (
@@ -661,9 +679,5 @@ export function CheckoutPage() {
     return <CheckoutPageSkeleton />;
   }
 
-  return (
-    <Elements stripe={stripePromise}>
-      <CheckoutFormContent />
-    </Elements>
-  );
+  return <CheckoutFormContent />;
 }

@@ -1,6 +1,6 @@
 // apps/nexus-commerce/frontend/src/pages/storefront/OrderTrackingPage.jsx
 
-import React from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LiveDeliveryMap } from "../../components/storefront/orders/LiveDeliveryMap";
@@ -8,15 +8,23 @@ import { OrderTimeline } from "../../components/storefront/orders/OrderTimeline"
 import { OrderSummaryCard } from "../../components/storefront/orders/OrderSummaryCard";
 import { OrderCardSkeleton } from "../../components/feedback/OrderCardSkeleton";
 import { useOrderTrackingStream } from "../../hooks/useRealTimeSubsystems";
+import { useCart } from "../../hooks/useCart";
 import { orderApi } from "../../lib/api/orderApi";
 import { queryKeys } from "../../lib/api/queryKeys";
+import { toast } from "sonner";
 
 export function OrderTrackingPage() {
   const { orderId } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const guestEmail = searchParams.get("email") || "";
+  const stripeSessionId = searchParams.get("session_id") || "";
   const queryClient = useQueryClient();
-  const orderQueryKey = [...queryKeys.orders.detail(orderId), guestEmail];
+  const { clearCart } = useCart();
+  const hasConfirmedSessionRef = useRef(false);
+  const orderQueryKey = useMemo(
+    () => [...queryKeys.orders.detail(orderId), guestEmail],
+    [orderId, guestEmail],
+  );
 
   const { data: order, isLoading } = useQuery({
     queryKey: orderQueryKey,
@@ -27,6 +35,56 @@ export function OrderTrackingPage() {
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
+
+  // Finalize Stripe Embedded Checkout Session when redirected back via return_url
+  useEffect(() => {
+    if (!stripeSessionId || !order?._id || hasConfirmedSessionRef.current) {
+      return;
+    }
+
+    hasConfirmedSessionRef.current = true;
+
+    const finalizeSession = async () => {
+      try {
+        if (order.paymentStatus !== "paid") {
+          const confirmRes = await orderApi.confirmStripePayment({
+            orderId: order._id,
+            sessionId: stripeSessionId,
+            email: guestEmail || order.customerEmail,
+          });
+          if (confirmRes?.order) {
+            queryClient.setQueryData(orderQueryKey, confirmRes.order);
+            queryClient.setQueryData(
+              queryKeys.orders.detail(order._id),
+              confirmRes.order,
+            );
+          }
+          clearCart();
+          toast.success("Payment confirmed via Stripe Checkout!");
+        }
+      } catch (err) {
+        toast.error(
+          err?.response?.data?.message ||
+            "Unable to verify Stripe Checkout session.",
+        );
+      } finally {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete("session_id");
+        setSearchParams(nextParams, { replace: true });
+      }
+    };
+
+    finalizeSession();
+  }, [
+    stripeSessionId,
+    order,
+    guestEmail,
+    queryClient,
+    orderQueryKey,
+    clearCart,
+    searchParams,
+    setSearchParams,
+  ]);
 
   // ⚡ Live SSE / Socket Stream Listener: Automatically updates order state on status & location broadcasts
   const { isConnected } = useOrderTrackingStream(order?._id, {
