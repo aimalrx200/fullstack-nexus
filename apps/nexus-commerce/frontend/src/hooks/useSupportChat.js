@@ -16,6 +16,15 @@ import { useAuth } from "./useAuth";
 import { playMessageAlert } from "../services/soundEffects";
 import { toast } from "sonner";
 
+const appendUniqueMessage = (old, msg) => {
+  if (!old || !msg) return old;
+  const existing = old.messages || [];
+  if (msg._id && existing.some((m) => m._id === msg._id)) {
+    return old;
+  }
+  return { ...old, messages: [...existing, msg] };
+};
+
 export function useSupportChat() {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
@@ -82,7 +91,7 @@ export function useSupportChat() {
   const { isConnected } = useChatStream(activeConversationId, {
     onMessage: (msg) => {
       queryClient.setQueryData(queryKey, (old) =>
-        old ? { ...old, messages: [...(old.messages || []), msg] } : old,
+        appendUniqueMessage(old, msg),
       );
 
       if (isWidgetOpen && msg.senderType === "admin") {
@@ -136,7 +145,7 @@ export function useSupportChat() {
       }
 
       queryClient.setQueryData(queryKey, (old) =>
-        old ? { ...old, messages: [...(old.messages || []), msg] } : old,
+        appendUniqueMessage(old, msg),
       );
       queryClient.invalidateQueries({ queryKey: queryKeys.support.all });
     },
